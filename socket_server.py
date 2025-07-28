@@ -1,0 +1,80 @@
+import socket
+import threading
+import json
+
+HOST = '0.0.0.0'
+PORT = 11888
+
+# Clients list will be populated with (conn, username)
+clients = []
+clients_lock = threading.Lock()
+MAX_CLIENTS = 4
+
+# Called when a new client connects
+# Updates each client currently connected with number of players waiting and their usernames
+def update_clients():
+    with clients_lock:
+        usernames = [username for _, username in clients]
+        payload = {
+            "player_count": len(usernames),
+            "users": usernames
+        }
+        message = (json.dumps(payload) + '\n').encode()
+
+        for conn, _ in clients:
+            try:
+                conn.sendall(message)
+            except:
+                pass
+
+# A thread is created in main() to run this function
+# Handles the client connection by receiving a username, appending to the client list, and waits for all clients to connect
+# Once connected, it updates each client using update_clients()
+# There should be 4 separate threads running this function, each handling their own client
+# TODO: Start the game instead of sending message to client
+def handle_connection(conn, addr):
+    try:
+        username = conn.recv(1024).decode().strip()
+        print(f"{username} has connected from {addr}")
+    except Exception as e:
+        print(f"Error receiving username from {addr}")
+
+    with clients_lock:
+        clients.append((conn, username))
+
+    update_clients()
+
+    while True:
+        with clients_lock:
+            if len(clients) == MAX_CLIENTS:
+                break
+    
+    try:
+        conn.sendall(b"4 clients connected")
+    except Exception as e:
+        print(f"Error sending to {addr}: {e}")
+    finally:
+        conn.close()
+
+def main():
+    print(f"Server is listening on port {PORT}...")
+    server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server_socket.bind((HOST, PORT))
+    server_socket.listen()
+
+    # Accept connections until 4 clients have connected
+    while True:
+        conn, addr = server_socket.accept()
+        threading.Thread(target=handle_connection, args=(conn, addr), daemon=True).start()
+        if len(clients) < MAX_CLIENTS:
+            continue
+        else:
+            break
+
+    # TODO: Start the game?
+    print("Clients have been connected. Closing server...")
+    server_socket.close()
+
+
+if __name__ == "__main__":
+    main()
