@@ -1,31 +1,4 @@
-courses_test = {
-    "A": "Course A Name",
-    "B": "Course B Name",
-    "C": "Course C Name",
-    "D": "Course D Name",
-    "E": "Course E Name",
-    "F": "Course F Name",
-    "G": "Course G Name",
-    "H": "Course H Name",
-    "I": "Course I Name",
-    "J": "Course J Name",
-    "K": "Course K Name",
-    "L": "Course L Name",
-    "M": "Course M Name",
-    "N": "Course N Name",
-    "O": "Course O Name",
-    "P": "Course P Name",
-    "Q": "Course Q Name",
-    "R": "Course R Name",
-    "S": "Course S Name",
-    "T": "Course T Name",
-    "U": "Course U Name",
-    "V": "Course V Name",
-    "W": "Course W Name",
-    "X": "Course X Name",
-    "Y": "Course Y Name",
-    "Z": "Course Z Name"
-}
+import random
 
 colours = {
     "background": "lightgray",
@@ -131,3 +104,62 @@ cmpt_courses = {
     "CMPT 498": "Honours Research Project",
     "CMPT 499": "Special Topics in Computer Hardware"
 }
+
+# for testing, created using courses_subset(courses) function
+available_courses = {
+    'CMPT 105W': 'Social Issues and Communication Strategies in Computing Science',
+    'CMPT 106': 'Applied Science, Technology and Society',
+    'CMPT 110': 'Programming in Visual Basic',
+    'CMPT 115': 'Exploring Computer Science',
+    'CMPT 118': 'Special Topics in Computer and Information Technology',
+    'CMPT 120': 'Introduction to Computing Science and Programming I',
+    'CMPT 125': 'Introduction to Computing Science and Programming II',
+    'CMPT 128': 'Introduction to Computing Science and Programming for Engineers',
+    'CMPT 166': 'An Animated Introduction to Programming',
+    'CMPT 218': 'Special Topics in Computing Science',
+    'CMPT 225': 'Data Structures and Programming',
+    'CMPT 272': 'Web I - Client-side Development',
+    'CMPT 295': 'Introduction to Computer Systems',
+    'CMPT 305': 'Computer Simulation and Modelling',
+    'CMPT 307': 'Data Structures and Algorithms',
+    'CMPT 308': 'Computability and Complexity',
+    'CMPT 310': 'Introduction to Artificial Intelligence',
+    'CMPT 340': 'Biomedical Computing',
+    'CMPT 354': 'Database Systems I',
+    'CMPT 362': 'Mobile Applications Programming and Design',
+    'CMPT 372': 'Web II - Server-side Development',
+    'CMPT 373': 'Software Development Methods',
+    'CMPT 379': 'Principles of Compiler Design',
+    'CMPT 403': 'System Security and Privacy',
+    'CMPT 404': 'Cryptography and Cryptographic Protocols',
+    'CMPT 405': 'Design and Analysis of Computing Algorithms',
+    'CMPT 406': 'Computational Geometry',
+    'CMPT 407': 'Computational Complexity',
+    'CMPT 409': 'Special Topics in Theoretical Computing Science',
+    'CMPT 410': 'Machine Learning',
+    'CMPT 411': 'Knowledge Representation',
+    'CMPT 412': 'Computer Vision',
+    'CMPT 413': 'Computational Linguistics',
+    'CMPT 415': 'Special Research Projects',
+    'CMPT 417': 'Intelligent Systems',
+    'CMPT 426': 'Practicum I',
+    'CMPT 429': 'Practicum IV',
+    'CMPT 430': 'Practicum V',
+    'CMPT 431': 'Distributed Systems',
+    'CMPT 441': 'Computational Biology',
+    'CMPT 450': 'Computer Architecture',
+    'CMPT 459': 'Special Topics in Database Systems',
+    'CMPT 464': 'Geometric Modelling in Computer Graphics',
+    'CMPT 467': 'Visualization',
+    'CMPT 473': 'Software Testing, Reliability and Security',
+    'CMPT 475': 'Requirements Engineering',
+    'CMPT 497': 'Dual Degree Program Capstone Project'
+}
+
+
+def courses_subset(courses):
+    """For testing, to create a random subset of half of the courses"""
+    course_items = list(courses.items())
+    random_indices = sorted(random.sample(range(len(course_items)), len(course_items) // 2))
+    random_courses = dict(course_items[i] for i in random_indices)
+    return random_courses
