@@ -132,12 +132,11 @@ class ChooseNameScreen(tk.Frame):
         self.textbox.pack(padx=200, pady=10)
 
         submit_button = tk.Button(self, text="SUBMIT", font=('Arial', 28, 'bold'), relief='flat',
-                                  command=lambda: [self.get_username(),
-                                                   self.gui_controller.show_screen("waiting_to_join")])
+                                  command=self.get_username)
         submit_button.pack(padx=10, pady=(10, 40))
 
         back_button = tk.Button(self, text="BACK", font=('Arial', 16, 'bold'),
-                                command=lambda: self.gui_controller.show_screen("menu"))
+                                command=self.back_to_menu)
         back_button.pack(padx=20, pady=10)
 
         quit_button = tk.Button(self, text="QUIT", font=('Arial', 16, 'bold'),
@@ -152,15 +151,41 @@ class ChooseNameScreen(tk.Frame):
     def get_username(self):  # Kazi code: updated to strip and pass callback
         self.local_username = self.textbox.get('1.0', tk.END).strip()  # Kazi code: strip newline and whitespace
         print(f"[GUI] get_username -> {self.local_username!r}")  # Kazi code: debug
+        self.gui_controller.local_username = self.local_username # Colin code: local username tracker
+
         waiting_screen = self.gui_controller.screens["waiting_to_join"]  # Kazi code: grab waiting screen
+
+        def catch_connection_error(err): # Shows error if server isn't on
+            print(f"Cannot establish connection with server! Check if the server is on.\nErr:{err}")
+            self.gui_controller.root.after(0, lambda: messagebox.showerror(
+                "Cannot establish connection with server",
+                f"Please check if the server is running!\n{err}"
+            ))
+
+        def on_connection_success(established): # If the json parses on the server, assume successful connection
+            if established:
+                print("Connection success")
+                self.gui_controller.root.after(0, lambda: self.gui_controller.show_screen("waiting_to_join"))
+            else:
+                print("Connection not established")
+
         print(f"[GUI] waiting_screen.network_update = {waiting_screen.network_update}")  # Kazi code: debug
 
         # original: ClientConnection(self.local_username)
         self.client_connection = ClientConnection(  # Kazi code: keep reference so it isn't garbage-collected
             self.local_username,
-            lobby_update_callback=waiting_screen.network_update  # Kazi code: pass callback
+            lobby_update_callback=waiting_screen.network_update,  # Kazi code: pass callback
+            lobby_fail_callback=catch_connection_error, # Colin code: pass callback
+            lobby_success_callback = on_connection_success # Colin code: pass callback
         )
+
         print("[GUI] ClientConnection created.")  # Kazi code: debug
+
+    def back_to_menu(self):
+        if self.client_connection:
+            self.client_connection.disconnect()
+            self.client_connection = None
+        self.gui_controller.show_screen("menu")
 
 
 class GeneralWaitingScreen(tk.Frame):
@@ -278,17 +303,29 @@ class GeneralWaitingScreen(tk.Frame):
             label.destroy()
         self.player_name_labels.clear()
 
+        local_username = self.gui_controller.local_username # Colin code: grab local name
+
         for name in self.player_names:
             player_frame = tk.Frame(self.players_frame, bg=utils.colours["background"])
             player_frame.pack(pady=2, anchor='center')
 
-            name_label = tk.Label(
-                player_frame,
-                text=name,
-                font=('Arial', 18, 'bold'),
-                fg=utils.colours["foreground"],
-                bg=utils.colours["background"]
-            )
+            if name == local_username:
+                name_label = tk.Label(
+                    player_frame,
+                    text=name,
+                    font=('Arial', 18, 'bold'),
+                    fg='blue',  # Or use a color from your utils.colours dict
+                    bg=utils.colours["background"]
+                )
+            else:
+                name_label = tk.Label(
+                    player_frame,
+                    text=name,
+                    font=('Arial', 18, 'bold'),
+                    fg=utils.colours["foreground"],
+                    bg=utils.colours["background"]
+                )
+
             name_label.pack(side='left')
 
             joined_label = tk.Label(
