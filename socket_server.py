@@ -4,6 +4,10 @@
 import socket
 import threading
 import json
+import shutil
+import os
+import atexit
+
 
 HOST = '0.0.0.0'
 PORT = 11888
@@ -12,6 +16,22 @@ PORT = 11888
 clients = []
 clients_lock = threading.Lock()
 MAX_CLIENTS = 4
+
+
+def cleanup_pycache():
+    """Remove __pycache__ directories when program exits"""
+    for root, dirs, files in os.walk('.'):
+        for d in dirs[:]:  # Use slice copy to avoid modification during iteration
+            if d == '__pycache__':
+                pycache_path = os.path.join(root, d)
+                try:
+                    shutil.rmtree(pycache_path)
+                    print(f"Cleaned up: {pycache_path}")
+                except Exception as e:
+                    print(f"Could not remove {pycache_path}: {e}")
+
+# This line runs immediately when the script starts
+atexit.register(cleanup_pycache)
 
 # Called when a new client connects
 # Updates each client currently connected with number of players waiting and their usernames
