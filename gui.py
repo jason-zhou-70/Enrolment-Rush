@@ -421,7 +421,7 @@ class CourseSelectionScreen(tk.Frame):
 
         self.selected_course.set("__NONE__")
 
-        self.create_course_boxes(self.courses_frame, utils.cmpt_courses)
+        self.create_course_boxes(self.courses_frame, utils.cmpt_courses_new)
 
     def create_course_boxes(self, parent, courses_available):
         course_items = list(courses_available.items())
@@ -437,10 +437,11 @@ class CourseSelectionScreen(tk.Frame):
         )
         self.selected_course.set("__NONE__")
 
-        for course_code, course_name in random_courses.items():
-            course_frame = tk.Frame(parent, bg=utils.colours["course_container"], padx=20, pady=30)
+        for course_code, course_info in random_courses.items():
+            course_frame = tk.Frame(parent, bg=utils.colours["course_container"], padx=20, pady=20)
             course_frame.pack(fill='x', pady=(0, 15))
 
+            # course info
             label_frame = tk.Frame(course_frame, bg=utils.colours["label_container"])
             label_frame.pack(side='left', fill='both', expand=True)
 
@@ -453,17 +454,32 @@ class CourseSelectionScreen(tk.Frame):
             )
             code_label.pack(anchor='w')
 
-            value_label = tk.Label(
+            name_label = tk.Label(
                 label_frame,
-                text=f"{course_name}",
+                text=course_info["name"],
                 font=('Arial', 11),
                 fg=utils.colours["course_text"],
                 bg=utils.colours["course_container"]
             )
-            value_label.pack(anchor='w', pady=(2, 0))
+            name_label.pack(anchor='w', pady=(2, 0))
+
+            # points, seats, and selection button
+            right_info_frame = tk.Frame(course_frame, bg=utils.colours["course_container"])
+            right_info_frame.pack(side='right', padx=(10, 0))
+
+
+
+            seats_label = tk.Label(
+                right_info_frame,
+                text=f"Seats available: {course_info['available_seats']}",
+                font=('Arial', 12, 'bold'),
+                fg=utils.colours["course_text"],
+                bg=utils.colours["course_container"]
+            )
+            seats_label.pack(anchor='center')
 
             course_select_button = tk.Radiobutton(
-                course_frame,
+                right_info_frame,
                 variable=self.selected_course,
                 value=course_code,
                 bg=utils.colours["course_container"],
@@ -474,7 +490,19 @@ class CourseSelectionScreen(tk.Frame):
                 highlightthickness=0,
                 command=lambda name=course_code: self.on_course_select(name)
             )
-            course_select_button.pack(side='right', padx=15)
+            course_select_button.pack(anchor='center', pady=2)
+
+            points_label = tk.Label(
+                right_info_frame,
+                text=f"Points: {course_info['points']}",
+                font=('Arial', 10, 'bold'),
+                fg=utils.colours["course_text"],
+                bg=utils.colours["course_container"]
+            )
+            points_label.pack(anchor='center')
+
+
+
             self.course_vars[course_code] = course_select_button
 
     def on_course_select(self, course_code):
