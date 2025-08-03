@@ -33,6 +33,7 @@ def cleanup_pycache():
 # This line runs immediately when the script starts
 atexit.register(cleanup_pycache)
 
+
 # Called when a new client connects
 # Updates each client currently connected with number of players waiting and their usernames
 def update_clients():
@@ -49,6 +50,7 @@ def update_clients():
                 conn.sendall(message)
             except:
                 pass
+
 
 # A thread is created in main() to run this function
 # Handles the client connection by receiving a username, appending to the client list, and waits for all clients to connect
@@ -67,17 +69,37 @@ def handle_connection(conn, addr):
 
     update_clients()
 
-    while True:
+    try:
+        while True:
+            with clients_lock:
+                if len(clients) == MAX_CLIENTS:
+                    break
+
+            conn.settimeout(0.3)  # 0.3 seconds seems like a good interval
+
+            try:
+                test_data = conn.recv(1)
+                if not test_data:
+                    raise ConnectionResetError("Client has been disconnected")
+            except socket.timeout:
+                continue
+            except (ConnectionResetError, ConnectionAbortedError, OSError):
+                raise
+
+    except Exception as e:  #
+        print(f"[SERVER] {username} disconnected: {e}")
         with clients_lock:
-            if len(clients) == MAX_CLIENTS:
-                break
-    
+            clients[:] = [(c, u) for (c, u) in clients if c != conn]
+        update_clients()
+        return
+
     try:
         conn.sendall(b"4 clients connected")
     except Exception as e:
         print(f"Error sending to {addr}: {e}")
     finally:
         conn.close()
+
 
 def main():
     print(f"Server is listening on port {PORT}...")
