@@ -1,85 +1,132 @@
+# client.py
+
 import socket
 import threading
 import json
+import queue                # Kazi Code
 
 MAX_CLIENTS = 4
 
-
 class ClientConnection:
-    # original: def __init__(self, username, server_host='127.0.0.1', server_port=11888, ):
-    def __init__(self, username, lobby_update_callback=None, lobby_fail_callback=None, lobby_success_callback=None, server_host='127.0.0.1', server_port=11888):  # Kazi/Colin code: added callback param
-        self.server_host = server_host  # Kazi code
-        self.server_port = server_port  # Kazi code
+    def __init__(
+        self,
+        username,
+        lobby_update_callback=None,
+        lobby_fail_callback=None,
+        lobby_success_callback=None,
+        round_update_callback=None,     # Kazi Code
+        seat_update_callback=None,      # Kazi Code
+        game_over_callback=None,        # Kazi Code
+        server_host='127.0.0.1',
+        server_port=11888
+    ):
+        self.server_host = server_host
+        self.server_port = server_port
         self.username = username
-        self.lobby_update_callback = lobby_update_callback  # Kazi code: store callback
-        self.lobby_fail_callback = lobby_fail_callback # Colin code: callback prevents gui from advancing in case of connection error
-        self.lobby_success_callback = lobby_success_callback # Colin code: callback triggers the next screen if connection is established
+        self.lobby_update_callback = lobby_update_callback
+        self.lobby_fail_callback = lobby_fail_callback
+        self.lobby_success_callback = lobby_success_callback
+
+        self.round_update_callback = round_update_callback      # Kazi Code
+        self.seat_update_callback  = seat_update_callback       # Kazi Code
+        self.game_over_callback    = game_over_callback         # Kazi Code
+
         self.sock = None
+        self.out_q = queue.Queue()                              # Kazi Code
+
+        # Start networking thread
         threading.Thread(target=self.connect_to_server, daemon=True).start()
+
+    # Public helper to send any JSON message to the server
+    def send(self, data):                                       # Kazi Code
+        try:
+            if self.sock:
+                self.sock.sendall((json.dumps(data) + '\n').encode())
+        except Exception as e:
+            print(f"[Client] send() failed: {e}")
 
     def connect_to_server(self):
         try:
+            # 1) Create and connect socket
             self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             self.sock.connect((self.server_host, self.server_port))
-            client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            client_socket.connect((self.server_host, self.server_port))
-            print("Connected to server")  # Kazi code: debug
 
-            # Send this client's username to the server after connection
-            client_socket.sendall(self.username.encode())
+            # 2) Send username with newline
+            self.sock.sendall((self.username + '\n').encode())  # Kazi Code
 
             buffer = ""
             while True:
-                payload = client_socket.recv(1024).decode()
+                payload = self.sock.recv(1024).decode()
                 if not payload:
-                    break  # Kazi code: connection closed
-
+                    break  # connection closed by server
                 buffer += payload
 
+                # 3) Process newline-delimited JSON messages
                 while '\n' in buffer:
                     line, buffer = buffer.split('\n', 1)
-                    try:
-                        message = json.loads(line)
-                        # old unsafe access:
-                        # player_count = message['player_count']
-                        # users = message['users']
+                    if not line:
+                        continue
 
-                        player_count = message.get('player_count', 0)  # Kazi code: safe extraction
-                        users = message.get('users', [])  # Kazi code
+                    message = json.loads(line)
+                    msg_type = message.get("type")
 
-                        # notify GUI if callback provided
-                        if self.lobby_update_callback:  # Kazi code
-                            print("Kazi debug: invoking callback with", player_count, users)  # Kazi code
-                            self.lobby_update_callback(player_count, users)  # Kazi code
-                        else:
-                            print("Kazi debug: no callback provided")  # Kazi code
+                    # ---------- ROUTE BY MESSAGE TYPE --------------------- #
+                    if msg_type == "lobby":
+                        if self.lobby_update_callback:
+                            self.lobby_update_callback(
+                                message["player_count"],
+                                message["users"]
+                            )
+                            if self.lobby_success_callback:
+                                self.lobby_success_callback(True)
+                                self.lobby_success_callback = None
 
-                        if self.lobby_success_callback:
-                            self.lobby_success_callback(True)
-                            self.lobby_success_callback = None # Prevents duplicate calls
+                    elif msg_type == "round_start":             # Kazi Code
+                        if self.round_update_callback:
+                            self.round_update_callback(message)
 
-                        print(f"Connected users ({player_count}/{MAX_CLIENTS}): {users}")  # Kazi code
+                    elif msg_type == "seat_update":             # Kazi Code
+                        if self.seat_update_callback:
+                            self.seat_update_callback({
+                                **message,
+                                "denied": False
+                            })
 
-                        if player_count == MAX_CLIENTS:
-                            print("All players connected.")  # Kazi code: signal
-                            # original behavior (removed): client_socket.close(); return
-                            # Kazi code: let GUI control the flow
-                    except json.JSONDecodeError:
-                        print("Failed to decode JSON:", line)
+                    elif msg_type == "seat_denied":             # Kazi Code
+                        if self.seat_update_callback:
+                            # reuse same callback but mark as denied
+                            self.seat_update_callback({
+                                **message,
+                                "denied": True
+                            })
+
+                    elif msg_type == "round_wait":              # Kazi Code: new
+                        if self.round_update_callback:
+                            self.round_update_callback(message)
+
+                    elif msg_type == "round_over":              # Kazi Code
+                        if self.round_update_callback:
+                            self.round_update_callback(message)
+
+                    elif msg_type == "game_over":               # Kazi Code
+                        if self.game_over_callback:
+                            self.game_over_callback(message)
+
         except Exception as e:
             print(f"Error connecting to server: {e}")
-            if self.lobby_fail_callback: # Colin code: send error to GUI
+            if self.lobby_fail_callback:
                 self.lobby_fail_callback(str(e))
         finally:
-            try:
-                client_socket.close()
-            except:
-                pass
+            if self.sock:
+                try:
+                    self.sock.close()
+                except:
+                    pass
 
     def disconnect(self):
         try:
             if self.sock:
                 self.sock.shutdown(socket.SHUT_RDWR)
                 self.sock.close()
-        except Exception as e: # Ngl I don't see how this could ever happen but catch case for if client can't disconnect
+        except Exception as e:
             print(f"[Client] Error during disconnect: {e}")

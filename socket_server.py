@@ -1,124 +1,227 @@
-# socket_server.py
-
+# socket_server.py  (full, updated version)
 
 import socket
 import threading
 import json
 import shutil
 import os
+import random
 import atexit
+import utils   # course list & points
 
+HOST, PORT         = '0.0.0.0', 11888
+MAX_CLIENTS        = 4
+COURSES_PER_ROUND  = 5
+POINTS_TO_WIN      = 15
 
-HOST = '0.0.0.0'
-PORT = 11888
+clients       = []                   # list of (conn, username)
+clients_lock  = threading.Lock()
 
-# Clients list will be populated with (conn, username)
-clients = []
-clients_lock = threading.Lock()
-MAX_CLIENTS = 4
+# ─── mutable game state (protected by game_lock) ────────────────────────────
+game_lock     = threading.Lock()
+round_no      = 0
+round_courses = []                   # list of 5 dicts for current round
+seat_map      = {}                   # course_code -> seats left
+scores        = {}                   # username -> accumulated points
+player_picks  = set()                # usernames who have picked this round
+# ───────────────────────────────────────────────────────────────────────────
 
 
 def cleanup_pycache():
-    """Remove __pycache__ directories when program exits"""
-    for root, dirs, files in os.walk('.'):
-        for d in dirs[:]:  # Use slice copy to avoid modification during iteration
+    """Remove __pycache__ directories on exit."""
+    for root, dirs, _ in os.walk('.'):
+        for d in dirs:
             if d == '__pycache__':
-                pycache_path = os.path.join(root, d)
                 try:
-                    shutil.rmtree(pycache_path)
-                    print(f"Cleaned up: {pycache_path}")
-                except Exception as e:
-                    print(f"Could not remove {pycache_path}: {e}")
+                    shutil.rmtree(os.path.join(root, d))
+                except:
+                    pass
 
-# This line runs immediately when the script starts
 atexit.register(cleanup_pycache)
 
 
-# Called when a new client connects
-# Updates each client currently connected with number of players waiting and their usernames
-def update_clients():
+def broadcast(message):
+    """Send a JSON message to all clients without holding the lock during send."""
+    data = (json.dumps(message) + '\n').encode()
     with clients_lock:
-        usernames = [username for _, username in clients]
-        payload = {
-            "player_count": len(usernames),
-            "users": usernames
+        targets = [conn for conn, _ in clients]
+    for sock in targets:
+        try:
+            sock.sendall(data)
+        except:
+            pass
+
+
+def update_lobby():
+    """Notify all clients of current lobby membership."""
+    with clients_lock:
+        users = [u for _, u in clients]
+        count = len(users)
+    broadcast({
+        "type": "lobby",
+        "player_count": count,
+        "users": users
+    })
+
+
+def choose_round_courses():
+    """Randomly pick COURSES_PER_ROUND courses and reset seat_map."""
+    global round_courses, seat_map
+    pool  = list(utils.cmpt_courses_new.items())
+    picks = random.sample(pool, COURSES_PER_ROUND)
+    round_courses = [
+        {
+            "code": code,
+            "name": info["name"],
+            "points": info["points"],
+            "available_seats": info["available_seats"]
         }
-        message = (json.dumps(payload) + '\n').encode()
-
-        for conn, _ in clients:
-            try:
-                conn.sendall(message)
-            except:
-                pass
+        for code, info in picks
+    ]
+    seat_map = {c["code"]: c["available_seats"] for c in round_courses}
 
 
-# A thread is created in main() to run this function
-# Handles the client connection by receiving a username, appending to the client list, and waits for all clients to connect
-# Once connected, it updates each client using update_clients()
-# There should be 4 separate threads running this function, each handling their own client
-# TODO: Start the game instead of sending message to client
+def start_round():
+    """Increment round number, choose courses, broadcast round_start."""
+    global round_no
+    with game_lock:
+        round_no += 1
+        choose_round_courses()
+        payload = {
+            "type":    "round_start",
+            "round":   round_no,
+            "courses": round_courses
+        }
+    broadcast(payload)
+
+
+def finish_round():
+    """Broadcast round_over (with round number), clear picks, then start next round."""
+    # snapshot which round is ending
+    with game_lock:
+        finished_round = round_no
+
+    # tell everyone the round is over
+    broadcast({
+        "type":   "round_over",
+        "round":  finished_round,
+        "scores": scores
+    })
+
+    # clear per-round picks
+    with game_lock:
+        player_picks.clear()
+
+    # if nobody has won yet, advance
+    if all(pts < POINTS_TO_WIN for pts in scores.values()):
+        start_round()
+
+
+def handle_selection(conn, username, course_code):
+    """Process a client's course pick."""
+    with game_lock:
+        seats  = seat_map.get(course_code, 0)
+        denied = seats <= 0
+
+        # notify everyone of this pick attempt
+        broadcast({
+            "type":        "seat_update",
+            "course_code": course_code,
+            "seats_left":  max(seats, 0),
+            "username":    username,
+            "denied":      denied
+        })
+
+        if denied:
+            return
+
+        # allocate seat and award points
+        seat_map[course_code] -= 1
+        pts = next(c["points"] for c in round_courses if c["code"] == course_code)
+        scores[username] = scores.get(username, 0) + pts
+        player_picks.add(username)
+
+        everyone_done = (len(player_picks) == min(len(clients), MAX_CLIENTS))
+
+        # broadcast waiting-lobby update
+        broadcast({
+            "type":         "round_wait",
+            "round":        round_no,
+            "player_count": len(player_picks),
+            "users":        list(player_picks)
+        })
+
+        # if someone reached the win threshold
+        if scores[username] >= POINTS_TO_WIN:
+            broadcast({
+                "type":         "game_over",
+                "winner":       username,
+                "final_scores": scores
+            })
+            return
+
+    # finish the round and start next if all have picked
+    if everyone_done:
+        finish_round()
+
+
 def handle_connection(conn, addr):
+    """Main loop for each client connection."""
     try:
         username = conn.recv(1024).decode().strip()
-        print(f"{username} has connected from {addr}")
-    except Exception as e:
-        print(f"Error receiving username from {addr}")
-
-    with clients_lock:
-        clients.append((conn, username))
-
-    update_clients()
-
-    try:
-        while True:
-            with clients_lock:
-                if len(clients) == MAX_CLIENTS:
-                    break
-
-            conn.settimeout(0.3)  # 0.3 seconds seems like a good interval
-
-            try:
-                test_data = conn.recv(1)
-                if not test_data:
-                    raise ConnectionResetError("Client has been disconnected")
-            except socket.timeout:
-                continue
-            except (ConnectionResetError, ConnectionAbortedError, OSError):
-                raise
-
-    except Exception as e:  #
-        print(f"[SERVER] {username} disconnected: {e}")
-        with clients_lock:
-            clients[:] = [(c, u) for (c, u) in clients if c != conn]
-        update_clients()
+        print(f"{username} connected from {addr}")
+    except Exception:
+        conn.close()
         return
 
+    # initialize score if new
+    with game_lock:
+        scores.setdefault(username, 0)
+
+    # add to lobby
+    with clients_lock:
+        clients.append((conn, username))
+    update_lobby()
+
+    # start game when full
+    if len(clients) == MAX_CLIENTS:
+        start_round()
+
+    buffer = ""
     try:
-        conn.sendall(b"4 clients connected")
+        while True:
+            data = conn.recv(1024).decode()
+            if not data:
+                raise ConnectionResetError
+            buffer += data
+            while '\n' in buffer:
+                line, buffer = buffer.split('\n', 1)
+                if not line:
+                    continue
+                msg = json.loads(line)
+                if msg.get("type") == "select_course":
+                    handle_selection(conn, username, msg["course_code"])
     except Exception as e:
-        print(f"Error sending to {addr}: {e}")
+        print(f"[SERVER] {username} disconnected: {e}")
     finally:
+        with clients_lock:
+            clients[:] = [(c, u) for c, u in clients if c != conn]
+        update_lobby()
         conn.close()
 
 
 def main():
-    print(f"Server is listening on port {PORT}...")
-    server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server_socket.bind((HOST, PORT))
-    server_socket.listen()
-
-    # Accept connections until 4 clients have connected
+    print(f"Server listening on port {PORT}…")
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind((HOST, PORT))
+    server.listen()
     while True:
-        conn, addr = server_socket.accept()
-        threading.Thread(target=handle_connection, args=(conn, addr), daemon=True).start()
-        if len(clients) < MAX_CLIENTS:
-            continue
-        else:
-            break
-
-    # TODO: Start the game?
-    print("Clients have been connected. Closing server...")
-    server_socket.close()
+        conn, addr = server.accept()
+        threading.Thread(
+            target=handle_connection,
+            args=(conn, addr),
+            daemon=True
+        ).start()
 
 
 if __name__ == "__main__":
