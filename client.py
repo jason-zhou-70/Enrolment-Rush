@@ -26,7 +26,12 @@ class ClientConnection:
             print("Connected to server")  # Kazi code: debug
 
             # Send this client's username to the server after connection
-            client_socket.sendall(self.username.encode())
+            username_payload = {
+                "type": "username",
+                "username": self.username
+            }
+            username_message = (json.dumps(username_payload) + '\n').encode()
+            client_socket.sendall(username_message)
 
             buffer = ""
             while True:
@@ -43,27 +48,28 @@ class ClientConnection:
                         # old unsafe access:
                         # player_count = message['player_count']
                         # users = message['users']
+                        message_type = message.get("type", "")
+                        if message_type == "player_count_update":
+                            player_count = message.get('player_count', 0)  # Kazi code: safe extraction
+                            users = message.get('users', [])  # Kazi code
 
-                        player_count = message.get('player_count', 0)  # Kazi code: safe extraction
-                        users = message.get('users', [])  # Kazi code
+                            # notify GUI if callback provided
+                            if self.lobby_update_callback:  # Kazi code
+                                print("Kazi debug: invoking callback with", player_count, users)  # Kazi code
+                                self.lobby_update_callback(player_count, users)  # Kazi code
+                            else:
+                                print("Kazi debug: no callback provided")  # Kazi code
 
-                        # notify GUI if callback provided
-                        if self.lobby_update_callback:  # Kazi code
-                            print("Kazi debug: invoking callback with", player_count, users)  # Kazi code
-                            self.lobby_update_callback(player_count, users)  # Kazi code
-                        else:
-                            print("Kazi debug: no callback provided")  # Kazi code
+                            if self.lobby_success_callback:
+                                self.lobby_success_callback(True)
+                                self.lobby_success_callback = None # Prevents duplicate calls
 
-                        if self.lobby_success_callback:
-                            self.lobby_success_callback(True)
-                            self.lobby_success_callback = None # Prevents duplicate calls
+                            print(f"Connected users ({player_count}/{MAX_CLIENTS}): {users}")  # Kazi code
 
-                        print(f"Connected users ({player_count}/{MAX_CLIENTS}): {users}")  # Kazi code
-
-                        if player_count == MAX_CLIENTS:
-                            print("All players connected.")  # Kazi code: signal
-                            # original behavior (removed): client_socket.close(); return
-                            # Kazi code: let GUI control the flow
+                            if player_count == MAX_CLIENTS:
+                                print("All players connected.")  # Kazi code: signal
+                                # original behavior (removed): client_socket.close(); return
+                                # Kazi code: let GUI control the flow
                     except json.JSONDecodeError:
                         print("Failed to decode JSON:", line)
         except Exception as e:

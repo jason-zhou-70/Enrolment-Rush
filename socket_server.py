@@ -40,6 +40,7 @@ def update_clients():
     with clients_lock:
         usernames = [username for _, username in clients]
         payload = {
+            "type": "player_count_update",
             "player_count": len(usernames),
             "users": usernames
         }
@@ -59,8 +60,26 @@ def update_clients():
 # TODO: Start the game instead of sending message to client
 def handle_connection(conn, addr):
     try:
-        username = conn.recv(1024).decode().strip()
-        print(f"{username} has connected from {addr}")
+        buffer = ""
+        username_received = False
+        while not username_received:
+            payload = conn.recv(1024).decode()
+            if not payload:
+                break
+            buffer += payload
+            while '\n' in buffer:
+                line, buffer = buffer.split('\n', 1)
+                try:
+                    message = json.loads(line)
+                    message_type = message.get("type", "")
+                    username = ""
+                    if message_type == "username":
+                        username = message.get("username", "")
+                        print(f"{username} has connected from {addr}")
+                        username_received = True
+                except json.JSONDecodeError:
+                    print("Failed to decode username JSON", line)
+
     except Exception as e:
         print(f"Error receiving username from {addr}")
 
