@@ -87,18 +87,17 @@ class ClientConnection:
 
                     elif msg_type == "seat_update":             # Kazi Code
                         if self.seat_update_callback:
-                            self.seat_update_callback({
-                                **message,
-                                "denied": False
-                            })
-
-                    elif msg_type == "seat_denied":             # Kazi Code
-                        if self.seat_update_callback:
-                            # reuse same callback but mark as denied
-                            self.seat_update_callback({
-                                **message,
-                                "denied": True
-                            })
+                            seat_denied = message.get("denied")
+                            if seat_denied == True:
+                                self.seat_update_callback({
+                                    **message,
+                                    "denied": True
+                                })
+                            else:
+                                self.seat_update_callback({
+                                    **message,
+                                    "denied": False
+                                })
 
                     elif msg_type == "round_wait":              # Kazi Code: new
                         if self.round_update_callback:

@@ -31,6 +31,7 @@ class GUI:
         self.max_rounds = 3
         self.current_round_courses = []        # Kazi Code – list of 5 dicts from server
         self.local_username = None             # Kazi Code – set when player enters name
+        self.client_connection = None
 
         self.screens = {}
         self.init_screens()
@@ -60,22 +61,23 @@ class GUI:
                 )
                 # clear your selection so you can try again
                 sel.selected_course.set("__NONE__")
+                self.show_screen("gameplay_course_selection")
             else:
                 messagebox.showinfo(
                     "Enrolled!",
                     f"You successfully enrolled in {code}."
                 )
-            # mark that this client has picked for this round
-            self.has_picked_this_round = True
-            self.in_waiting_screen     = True
+                # mark that this client has picked for this round
+                self.has_picked_this_round = True
+                self.in_waiting_screen     = True
 
-            # switch to the waiting-next-round screen
-            wait = self.screens["waiting_next_round"]
-            wait.reset_screen()
-            wait.round_label.config(
-                text=f"Round {self.current_round}/{self.max_rounds}"
-            )
-            self.show_screen("waiting_next_round")
+                # switch to the waiting-next-round screen
+                wait = self.screens["waiting_next_round"]
+                wait.reset_screen()
+                wait.round_label.config(
+                    text=f"Round {self.current_round}/{self.max_rounds}"
+                )
+                self.show_screen("waiting_next_round")
 
 
     def on_game_over(self, msg):                 # Kazi Code
@@ -836,7 +838,8 @@ class CourseCartScreen(tk.Frame):
             "Submitted",
             "Request sent. Waiting for other players…"
         )
-        self.gui_controller.show_screen("waiting_next_round")
+        "I think this is what caused the 4th client waiting screen bug. The callbacks already handle switching screens, so this is unnecessary."
+        # self.gui_controller.show_screen("waiting_next_round")
 
 
 
