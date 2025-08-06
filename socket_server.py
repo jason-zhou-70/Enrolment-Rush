@@ -75,6 +75,7 @@ def choose_round_courses():
             "name": info["name"],
             "points": info["points"],
             "available_seats": info["available_seats"]
+
         }
         for code, info in picks
     ]

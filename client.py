@@ -64,6 +64,7 @@ class ClientConnection:
                 # 3) Process newline-delimited JSON messages
                 while '\n' in buffer:
                     line, buffer = buffer.split('\n', 1)
+
                     if not line:
                         continue
 
@@ -110,6 +111,7 @@ class ClientConnection:
                     elif msg_type == "game_over":               # Kazi Code
                         if self.game_over_callback:
                             self.game_over_callback(message)
+
 
         except Exception as e:
             print(f"Error connecting to server: {e}")
