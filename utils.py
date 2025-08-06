@@ -1,4 +1,6 @@
+# utils.py 
 import random
+
 
 colours = {
     "background": "lightgray",
@@ -629,6 +631,8 @@ available_courses = {
     'CMPT 497': 'Dual Degree Program Capstone Project'
 }
 
+for info in cmpt_courses_new.values():
+    info["available_seats"] = 3
 
 def courses_subset(courses):
     """For testing, to create a random subset of half of the courses"""

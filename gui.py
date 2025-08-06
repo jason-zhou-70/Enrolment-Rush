@@ -5,6 +5,7 @@ from tkinter import messagebox
 import utils
 import random
 from client import ClientConnection
+from socket_server import POINTS_TO_WIN
 
 
 class GUI:
@@ -14,21 +15,130 @@ class GUI:
         self.root = tk.Tk()
         self.root.geometry("800x720")
         self.root.title("Enrolment Rush v1.0")
+        self.current_round_courses = []          # Kazi Code
+        self.local_username = None               # Kazi Code        
 
-        # when window is attempted to be closed
+        # ─── Add these two flags for synchronisation ──────────────────────────
+        self.has_picked_this_round = False
+        self.in_waiting_screen     = False
+        # ───────────────────────────────────────────────────────────────────────        
+
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
 
-        # each game screen is held in a container rather than the root directly
         self.container = tk.Frame(self.root)
         self.container.pack(fill="both", expand=True)
 
-        self.current_round = 1  # initial round
+        self.current_round = 1
         self.max_rounds = 3
+        self.current_round_courses = []        # Kazi Code – list of 5 dicts from server
+        self.local_username = None             # Kazi Code – set when player enters name
+        self.client_connection = None
+
         self.screens = {}
         self.init_screens()
         self.show_screen("menu")
 
         self.root.mainloop()
+
+        # ------------ called by ClientConnection ------------------------------ #
+
+
+    def on_seat_update(self, msg):
+        code    = msg["course_code"]
+        seats   = msg.get("seats_left")
+        denied  = msg.get("denied", False)
+        user    = msg["username"]
+        sel = self.screens["gameplay_course_selection"]
+
+        # Grey out if no seats left
+        sel.disable_course_if_full(code, seats)
+
+        # Only pop up to *this* client
+        if user == self.local_username:
+            if denied:
+                messagebox.showwarning(
+                    "Seat Taken",
+                    f"Sorry, you were too late: {code} is now full."
+                )
+                # clear your selection so you can try again
+                sel.selected_course.set("__NONE__")
+                self.show_screen("gameplay_course_selection")
+            else:
+                messagebox.showinfo(
+                    "Enrolled!",
+                    f"You successfully enrolled in {code}."
+                )
+                # mark that this client has picked for this round
+                self.has_picked_this_round = True
+                self.in_waiting_screen     = True
+
+                # switch to the waiting-next-round screen
+                wait = self.screens["waiting_next_round"]
+                wait.reset_screen()
+                wait.round_label.config(
+                    text=f"Round {self.current_round}/{self.max_rounds}"
+                )
+                self.show_screen("waiting_next_round")
+
+
+    def on_game_over(self, msg):                 # Kazi Code
+        winner = msg["winner"]
+        tk.messagebox.showinfo("Game Over", f"{winner} reached 15 points!")
+        self.root.destroy()
+
+    def on_round_message(self, msg):
+        """Called from the network thread → marshal to Tk main loop first."""
+        def apply():
+            kind = msg.get("type")
+
+            # ─── round starts ──────────────────────────────────────────────
+            if kind == "round_start":
+                self.current_round         = msg["round"]
+                self.current_round_courses = msg["courses"]
+
+                self.has_picked_this_round = False
+                self.in_waiting_screen     = False
+
+                self.show_screen("gameplay_course_selection")
+                self.screens["gameplay_course_selection"].update_courses(
+                    self.current_round_courses
+                )
+
+            # ─── progress update (somebody finished) ───────────────────────
+            elif kind == "round_wait":
+                # Only update the numbers; never raise the screen again.
+                if self.in_waiting_screen:
+                    wait = self.screens["waiting_next_round"]
+                    wait.network_update(msg["player_count"], msg["users"])
+                # If we are not already in the waiting screen, simply ignore the message.
+
+            # ─── everybody finished the round ──────────────────────────────
+            elif kind == "round_over":
+                # ignore if we've already advanced to the next round
+                if msg.get("round") != self.current_round:
+                    return
+
+                # show the waiting lobby for the *current* round
+                wait = self.screens["waiting_next_round"]
+                wait.reset_screen()
+                wait.round_label.config(
+                    text=f"Round {self.current_round}/{self.max_rounds}"
+                )
+                self.in_waiting_screen = True
+                self.show_screen("waiting_next_round")
+
+            # ─── game finished ─────────────────────────────────────────────
+            elif kind == "game_over":
+                winner = msg["winner"]
+                tk.messagebox.showinfo(
+                    "Game Over", f"{winner} reached {POINTS_TO_WIN} points!"
+                )
+                self.root.destroy()
+
+        # always marshal to main/UI thread
+        self.root.after(0, apply)
+                    
+    # ---------------------------------------------------------------------- #    
 
     def init_screens(self):
         """ Each screen is added to the container, and this GUI class is passed as the screen controller. """
@@ -46,38 +156,31 @@ class GUI:
         self.container.grid_rowconfigure(0, weight=1)
         self.container.grid_columnconfigure(0, weight=1)
 
-    def show_screen(self, screen_name, update_courses=True):
-        """All screens are created during initialization. Changing screens is done by bringing desired screen
-        to the front"""
+    def show_screen(self, screen_name):
+        """Bring an existing screen to the front."""
         screen = self.screens[screen_name]
 
-        # update course selection screen with new courses
-        if screen_name == "gameplay_course_selection" and update_courses is True:
-            screen.update_courses()
+        if screen_name == "gameplay_course_selection":
+            # always pass a list (possibly empty) to the one-arg update_courses
+            screen.update_courses(self.current_round_courses or [])
 
-        # update course cart screen with selected course
         elif screen_name == "gameplay_course_cart":
-            selected_course = self.screens["gameplay_course_selection"].selected_course.get()
-            if selected_course != "__NONE__":
-                screen.update_cart(selected_course)
-            else:
-                screen.update_cart(None)
+            selected = self.screens["gameplay_course_selection"].selected_course.get()
+            screen.update_cart(None if selected == "__NONE__" else selected)
 
-        screen.tkraise()  # bring screen to front
+        screen.tkraise()
 
     def next_round(self):
-        self.current_round += 1
-        if self.current_round > self.max_rounds:
-            self.show_screen("game_over")
-        else:
-            self.screens["waiting_next_round"].reset_screen()
-            self.show_screen("waiting_next_round")
+        # just send the player to the waiting screen; the server owns the count
+        self.screens["waiting_next_round"].reset_screen()
+        self.show_screen("waiting_next_round")
 
     def reset_game(self):
         self.current_round = 1
         self.screens["waiting_to_join"].reset_screen()
         self.screens["waiting_next_round"].reset_screen()
-        self.screens["gameplay_course_selection"].update_courses()
+        # self.screens["gameplay_course_selection"].update_courses()
+        self.screens["gameplay_course_selection"].update_courses([]) #Kazi Code 
         self.screens["gameplay_course_cart"].update_cart(None)
 
         choose_name_screen = self.screens["choose_name"]
@@ -143,11 +246,6 @@ class ChooseNameScreen(tk.Frame):
                                 command=self.gui_controller.on_closing)
         quit_button.pack(padx=20, pady=10)
 
-    # previous naive version (commented out for reference)
-    # def get_username(self):
-    #     self.local_username = self.textbox.get('1.0', tk.END)
-    #     ClientConnection(self.local_username)
-
     def get_username(self):  # Kazi code: updated to strip and pass callback
         self.local_username = self.textbox.get('1.0', tk.END).strip()  # Kazi code: strip newline and whitespace
         print(f"[GUI] get_username -> {self.local_username!r}")  # Kazi code: debug
@@ -171,13 +269,16 @@ class ChooseNameScreen(tk.Frame):
 
         print(f"[GUI] waiting_screen.network_update = {waiting_screen.network_update}")  # Kazi code: debug
 
-        # original: ClientConnection(self.local_username)
         self.client_connection = ClientConnection(  # Kazi code: keep reference so it isn't garbage-collected
             self.local_username,
-            lobby_update_callback=waiting_screen.network_update,  # Kazi code: pass callback
-            lobby_fail_callback=catch_connection_error, # Colin code: pass callback
-            lobby_success_callback = on_connection_success # Colin code: pass callback
+            lobby_update_callback=waiting_screen.network_update,
+            lobby_fail_callback=catch_connection_error,
+            lobby_success_callback=on_connection_success,
+            round_update_callback=self.gui_controller.on_round_message, # Kazi Code
+            seat_update_callback=self.gui_controller.on_seat_update,    # Kazi Code
+            game_over_callback=self.gui_controller.on_game_over         # Kazi Code
         )
+        self.gui_controller.client_connection = self.client_connection
 
         print("[GUI] ClientConnection created.")  # Kazi code: debug
 
@@ -201,7 +302,7 @@ class GeneralWaitingScreen(tk.Frame):
         self.player_name_labels = []
         self.gui_controller = gui_controller
         self.title_text = title_text
-        self.countdown_time = 3  # seconds
+        self.countdown_time = 30  # seconds
         self.countdown_active = False
         self.config(bg=utils.colours["background"])
 
@@ -274,9 +375,12 @@ class GeneralWaitingScreen(tk.Frame):
 
         back_button = tk.Button(
             button_frame,
-            text="BACK",
+            text="Back",
             font=('Arial', 16, 'bold'),
-            command=lambda: self.gui_controller.show_screen("menu")
+            relief='flat',
+            width=14,
+            height=2,
+            command=lambda: self.gui_controller.show_screen("gameplay_course_selection")
         )
         back_button.pack(padx=10, pady=20)
 
@@ -357,11 +461,16 @@ class GeneralWaitingScreen(tk.Frame):
             random_ms = random.randint(100, 2000)
             self.gui_controller.root.after(random_ms, self.on_countdown_complete)
 
+    # def on_countdown_complete(self):
+    #     self.gui_controller.show_screen("gameplay_course_selection")
+
     def on_countdown_complete(self):
-        self.gui_controller.show_screen("gameplay_course_selection")
+        # The server will send "round_start" which triggers GUI.on_round_message.
+        # Do NOT jump to CourseSelection here.
+        pass
 
     def reset_screen(self):
-        self.player_names.clear()
+        # self.player_names.clear()
         self.countdown_time = 3
         self.countdown_active = False
         self.num_players_label.config(text=f"Players: {len(self.player_names)}/4")
@@ -412,6 +521,7 @@ class CourseSelectionScreen(tk.Frame):
         self.config(bg=utils.colours["background"])
         self.setup()
 
+
     def setup(self):
         title = tk.Label(
             self,
@@ -450,97 +560,97 @@ class CourseSelectionScreen(tk.Frame):
         else:
             self.gui_controller.show_screen("gameplay_course_cart")
 
-    def update_courses(self):
-        if self.courses_frame:
-            for widget in self.courses_frame.winfo_children():
-                widget.destroy()
+    def update_courses(self, course_list):        # Kazi Code
+        # clear any existing widgets
+        for w in self.courses_frame.winfo_children():
+            w.destroy()
         self.course_vars.clear()
-
         self.selected_course.set("__NONE__")
 
-        self.create_course_boxes(self.courses_frame, utils.cmpt_courses_new)
+        if not course_list:      # nothing to show yet
+            return
 
-    def create_course_boxes(self, parent, courses_available):
-        course_items = list(courses_available.items())
-        random_indices = sorted(random.sample(range(len(course_items)), min(5, len(course_items))))
-        random_courses = dict(course_items[i] for i in random_indices)
+        # build UI from the server’s list of dicts
+        self.create_course_boxes(self.courses_frame, course_list)
 
-        # hidden radio button for no selection state
+
+    # ----------- NEW: disable when seats hit zero ------------------------- #
+    def disable_course_if_full(self, code, seats_left):    # Kazi Code
+        btn = self.course_vars.get(code)
+        if btn and seats_left == 0:
+            btn.config(state='disabled')
+
+    def create_course_boxes(self, parent, course_list):  # Kazi Code
+        # remove any old “none” radio button
+        if hasattr(self, 'none_button') and self.none_button:
+            self.none_button.destroy()
+
+        # hidden radio for no selection
         self.none_button = tk.Radiobutton(
             parent,
             variable=self.selected_course,
             value="__NONE__",
             bg=utils.colours["background"]
         )
+        self.none_button.pack_forget()
         self.selected_course.set("__NONE__")
 
-        for course_code, course_info in random_courses.items():
-            course_frame = tk.Frame(parent, bg=utils.colours["course_container"], padx=20, pady=20)
-            course_frame.pack(fill='x', pady=(0, 15))
+        for c in course_list:
+            code = c["code"]
+            info = c
 
-            # course info
-            label_frame = tk.Frame(course_frame, bg=utils.colours["label_container"])
-            label_frame.pack(side='left', fill='both', expand=True)
+            # frame container
+            frame = tk.Frame(parent,
+                             bg=utils.colours["course_container"],
+                             padx=20, pady=20)
+            frame.pack(fill='x', pady=(0,15))
 
-            code_label = tk.Label(
-                label_frame,
-                text=course_code,
-                font=('Arial', 16, 'bold'),
-                fg=utils.colours["course_text"],
-                bg=utils.colours["course_container"]
-            )
-            code_label.pack(anchor='w')
+            # left: code + name
+            left = tk.Frame(frame, bg=utils.colours["label_container"])
+            left.pack(side='left', fill='both', expand=True)
+            tk.Label(left, text=code,
+                     font=('Arial',16,'bold'),
+                     fg=utils.colours["course_text"],
+                     bg=utils.colours["course_container"]
+            ).pack(anchor='w')
+            tk.Label(left, text=info["name"],
+                     font=('Arial',11),
+                     fg=utils.colours["course_text"],
+                     bg=utils.colours["course_container"]
+            ).pack(anchor='w', pady=(2,0))
 
-            name_label = tk.Label(
-                label_frame,
-                text=course_info["name"],
-                font=('Arial', 11),
-                fg=utils.colours["course_text"],
-                bg=utils.colours["course_container"]
-            )
-            name_label.pack(anchor='w', pady=(2, 0))
+            # right: seats, radio, points
+            right = tk.Frame(frame, bg=utils.colours["course_container"])
+            right.pack(side='right', padx=(10,0))
+            tk.Label(right,
+                     text=f"Seats available: {info['available_seats']}",
+                     font=('Arial',12,'bold'),
+                     fg=utils.colours["course_text"],
+                     bg=utils.colours["course_container"]
+            ).pack(anchor='center')
 
-            # points, seats, and selection button
-            right_info_frame = tk.Frame(course_frame, bg=utils.colours["course_container"])
-            right_info_frame.pack(side='right', padx=(10, 0))
-
-
-
-            seats_label = tk.Label(
-                right_info_frame,
-                text=f"Seats available: {course_info['available_seats']}",
-                font=('Arial', 12, 'bold'),
-                fg=utils.colours["course_text"],
-                bg=utils.colours["course_container"]
-            )
-            seats_label.pack(anchor='center')
-
-            course_select_button = tk.Radiobutton(
-                right_info_frame,
+            btn = tk.Radiobutton(
+                right,
                 variable=self.selected_course,
-                value=course_code,
+                value=code,
                 bg=utils.colours["course_container"],
                 activebackground=utils.colours["course_container"],
                 selectcolor='white',
-                font=('Arial', 16),
-                bd=2,
-                highlightthickness=0,
-                command=lambda name=course_code: self.on_course_select(name)
+                font=('Arial',16),
+                bd=2, highlightthickness=0,
+                command=lambda name=code: self.on_course_select(name)
             )
-            course_select_button.pack(anchor='center', pady=2)
+            btn.pack(anchor='center', pady=2)
 
-            points_label = tk.Label(
-                right_info_frame,
-                text=f"Points: {course_info['points']}",
-                font=('Arial', 10, 'bold'),
-                fg=utils.colours["course_text"],
-                bg=utils.colours["course_container"]
-            )
-            points_label.pack(anchor='center')
+            tk.Label(right,
+                     text=f"Points: {info['points']}",
+                     font=('Arial',10,'bold'),
+                     fg=utils.colours["course_text"],
+                     bg=utils.colours["course_container"]
+            ).pack(anchor='center')
 
-
-
-            self.course_vars[course_code] = course_select_button
+            # store for disable later
+            self.course_vars[code] = btn
 
     def on_course_select(self, course_code):
         pass
@@ -585,7 +695,7 @@ class CourseCartScreen(tk.Frame):
             relief='flat',
             width=14,
             height=2,
-            command=lambda: self.gui_controller.show_screen("gameplay_course_selection", update_courses=False)
+            command=lambda: self.gui_controller.show_screen("gameplay_course_selection")
         )
         back_button.pack(side='left')
 
@@ -600,19 +710,29 @@ class CourseCartScreen(tk.Frame):
         )
         enrol_button.pack(side='right')
 
+
+
     def enrol(self):
-        result = messagebox.askyesno(
-            "Confirm",
-            "Are you sure you want to enroll? You cannot undo this action."
-        )
-        if result:
-            if self.course_code not in utils.available_courses:
-                messagebox.showerror("Error: Unable to enrol", f"{self.course_code} is full.")
-                self.gui_controller.show_screen("gameplay_course_selection", update_courses=False)
-                self.gui_controller.root.focus_force()
-            else:
-                messagebox.showinfo("Success", f"{self.course_code} has been added to your schedule.")
-                self.gui_controller.next_round()
+        if not self.course_code:
+            return
+
+        if not messagebox.askyesno(
+            "Confirm", f"Enrol in {self.course_code}?"
+        ):
+            return
+
+        # tell the server what we picked – the server will decide
+        self.gui_controller.client_connection.send({
+            "type": "select_course",
+            "course_code": self.course_code,
+            "username": self.gui_controller.local_username
+        })
+
+        # optimistic local feedback; the server will correct us if seat is gone
+        messagebox.showinfo(
+            "Submitted",
+            "Request sent. Waiting for other players…"
+        )              
 
     def update_cart(self, course_code):
         """update the cart with the selected course"""
