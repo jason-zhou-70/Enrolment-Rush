@@ -5,6 +5,7 @@ from tkinter import messagebox
 import utils
 import random
 from client import ClientConnection
+from socket_server import POINTS_TO_WIN
 
 
 class GUI:
@@ -85,52 +86,6 @@ class GUI:
         tk.messagebox.showinfo("Game Over", f"{winner} reached 15 points!")
         self.root.destroy()
 
-
-    # def on_round_message(self, msg):
-    #     kind = msg.get("type")
-
-    #     if kind == "round_start":
-    #         # ===== round really starts =====
-    #         self.current_round = msg["round"]          # <-- keep server value
-    #         self.current_round_courses = msg["courses"]
-
-    #         # jump straight to the fresh course-selection screen
-    #         self.show_screen("gameplay_course_selection")
-    #         self.screens["gameplay_course_selection"].update_courses(
-    #             self.current_round_courses
-    #         )
-
-    #     elif kind == "round_wait":
-    #         # ==== one more player has finished selecting ====
-    #         # update the waiting screen’s count
-    #         wait = self.screens["waiting_next_round"]
-    #         wait.round_label.config(
-    #             text=f"Round {self.current_round}/{self.max_rounds}"
-    #         )
-    #         wait.network_update(msg["player_count"], msg["users"])
-    #         self.show_screen("waiting_next_round")
-
-    #     elif kind == "round_over":
-    #         # ==== all players have picked, waiting for next round ====
-    #         wait = self.screens["waiting_next_round"]
-    #         wait.round_label.config(
-    #             text=f"Round {self.current_round}/{self.max_rounds}"
-    #         )
-    #         # reset any old player labels if you like:
-    #         wait.reset_screen()
-    #         self.show_screen("waiting_next_round")
-
-    #     elif kind == "game_over":
-    #         # existing game-over logic
-    #         winner = msg["winner"]
-    #         tk.messagebox.showinfo("Game Over", f"{winner} reached {POINTS_TO_WIN} points!")
-    #         self.root.destroy()
-
-
-
-
-
-
     def on_round_message(self, msg):
         """Called from the network thread → marshal to Tk main loop first."""
         def apply():
@@ -182,18 +137,6 @@ class GUI:
 
         # always marshal to main/UI thread
         self.root.after(0, apply)
-
-
-
-
-
-
-
-
-
-
-
-
                     
     # ---------------------------------------------------------------------- #    
 
@@ -213,10 +156,6 @@ class GUI:
         self.container.grid_rowconfigure(0, weight=1)
         self.container.grid_columnconfigure(0, weight=1)
 
- 
-
-
-
     def show_screen(self, screen_name):
         """Bring an existing screen to the front."""
         screen = self.screens[screen_name]
@@ -230,12 +169,6 @@ class GUI:
             screen.update_cart(None if selected == "__NONE__" else selected)
 
         screen.tkraise()
-
-
-
-
-
-
 
     def next_round(self):
         # just send the player to the waiting screen; the server owns the count
@@ -313,11 +246,6 @@ class ChooseNameScreen(tk.Frame):
                                 command=self.gui_controller.on_closing)
         quit_button.pack(padx=20, pady=10)
 
-    # previous naive version (commented out for reference)
-    # def get_username(self):
-    #     self.local_username = self.textbox.get('1.0', tk.END)
-    #     ClientConnection(self.local_username)
-
     def get_username(self):  # Kazi code: updated to strip and pass callback
         self.local_username = self.textbox.get('1.0', tk.END).strip()  # Kazi code: strip newline and whitespace
         print(f"[GUI] get_username -> {self.local_username!r}")  # Kazi code: debug
@@ -341,7 +269,6 @@ class ChooseNameScreen(tk.Frame):
 
         print(f"[GUI] waiting_screen.network_update = {waiting_screen.network_update}")  # Kazi code: debug
 
-        # original: ClientConnection(self.local_username)
         self.client_connection = ClientConnection(  # Kazi code: keep reference so it isn't garbage-collected
             self.local_username,
             lobby_update_callback=waiting_screen.network_update,
@@ -537,17 +464,10 @@ class GeneralWaitingScreen(tk.Frame):
     # def on_countdown_complete(self):
     #     self.gui_controller.show_screen("gameplay_course_selection")
 
-
     def on_countdown_complete(self):
         # The server will send "round_start" which triggers GUI.on_round_message.
         # Do NOT jump to CourseSelection here.
         pass
-
-
-
-
-
-
 
     def reset_screen(self):
         # self.player_names.clear()
@@ -640,17 +560,6 @@ class CourseSelectionScreen(tk.Frame):
         else:
             self.gui_controller.show_screen("gameplay_course_cart")
 
-    # def update_courses(self):
-    #     if self.courses_frame:
-    #         for widget in self.courses_frame.winfo_children():
-    #             widget.destroy()
-    #     self.course_vars.clear()
-
-    #     self.selected_course.set("__NONE__")
-
-    #     self.create_course_boxes(self.courses_frame, utils.cmpt_courses_new)
-
-
     def update_courses(self, course_list):        # Kazi Code
         # clear any existing widgets
         for w in self.courses_frame.winfo_children():
@@ -670,12 +579,6 @@ class CourseSelectionScreen(tk.Frame):
         btn = self.course_vars.get(code)
         if btn and seats_left == 0:
             btn.config(state='disabled')
-
-
-
-
-
-
 
     def create_course_boxes(self, parent, course_list):  # Kazi Code
         # remove any old “none” radio button
@@ -749,14 +652,6 @@ class CourseSelectionScreen(tk.Frame):
             # store for disable later
             self.course_vars[code] = btn
 
-
-
-
-
-
-
-
-
     def on_course_select(self, course_code):
         pass
 
@@ -800,7 +695,7 @@ class CourseCartScreen(tk.Frame):
             relief='flat',
             width=14,
             height=2,
-            command=lambda: self.gui_controller.show_screen("gameplay_course_selection", update_courses=False)
+            command=lambda: self.gui_controller.show_screen("gameplay_course_selection")
         )
         back_button.pack(side='left')
 
@@ -837,17 +732,7 @@ class CourseCartScreen(tk.Frame):
         messagebox.showinfo(
             "Submitted",
             "Request sent. Waiting for other players…"
-        )
-        "I think this is what caused the 4th client waiting screen bug. The callbacks already handle switching screens, so this is unnecessary."
-        # self.gui_controller.show_screen("waiting_next_round")
-
-
-
-
-
-
-            
-                          
+        )              
 
     def update_cart(self, course_code):
         """update the cart with the selected course"""
