@@ -13,7 +13,7 @@ class GUI:
     def __init__(self):
         # tkinter window constructor
         self.root = tk.Tk()
-        self.root.geometry("800x720")
+        self.root.geometry("800x800")
         self.root.title("Enrolment Rush v1.0")
         self.current_round_courses = []          # Kazi Code
         self.local_username = None               # Kazi Code        
@@ -23,6 +23,7 @@ class GUI:
         self.in_waiting_screen     = False
         # ───────────────────────────────────────────────────────────────────────        
 
+        # handles when GUI window is closed
         self.root.protocol("WM_DELETE_WINDOW", self.on_closing)
 
         self.container = tk.Frame(self.root)

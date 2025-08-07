@@ -17,7 +17,8 @@ class ClientConnection:
         round_update_callback=None,     # Kazi Code
         seat_update_callback=None,      # Kazi Code
         game_over_callback=None,        # Kazi Code
-        server_host='127.0.0.1',
+        server_host='127.0.0.1',        # testing
+        # server_host='165.227.45.38',   # final demo: Digital Ocean Droplet
         server_port=11888
     ):
         self.server_host = server_host

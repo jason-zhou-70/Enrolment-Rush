@@ -67,7 +67,7 @@ def update_lobby():
 def choose_round_courses():
     """Randomly pick COURSES_PER_ROUND courses and reset seat_map."""
     global round_courses, seat_map
-    pool  = list(utils.cmpt_courses_new.items())
+    pool  = list(utils.cmpt_courses.items())
     picks = random.sample(pool, COURSES_PER_ROUND)
     round_courses = [
         {
