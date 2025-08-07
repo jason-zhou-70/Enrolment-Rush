@@ -8,6 +8,7 @@ import os
 import random
 import atexit
 import utils   # course list & points
+import time
 
 HOST, PORT         = '0.0.0.0', 11888
 MAX_CLIENTS        = 4
@@ -43,6 +44,8 @@ atexit.register(cleanup_pycache)
 
 def broadcast(message):
     """Send a JSON message to all clients without holding the lock during send."""
+    global clients
+
     data = (json.dumps(message) + '\n').encode()
     with clients_lock:
         targets = [conn for conn, _ in clients]
@@ -62,7 +65,6 @@ def broadcast(message):
 
     if dead_connections:
         with clients_lock:
-            global clients
             clients = [(conn, username) for conn, username in clients
                       if conn not in dead_connections]
 
@@ -127,6 +129,9 @@ def finish_round():
     # clear per-round picks
     with game_lock:
         player_picks.clear()
+
+    # brief delay to let clients process UI updates
+    time.sleep(5)
 
     # if nobody has won yet, advance
     if all(pts < POINTS_TO_WIN for pts in scores.values()):
