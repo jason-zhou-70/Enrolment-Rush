@@ -264,7 +264,7 @@ def handle_connection(conn, addr):
                     print(f"[SERVER] Invalid JSON from {username}: {line} - {e}")
                     continue
     except Exception as e:
-        print(f"[SERVER] {username} disconnected: {e}")
+        print(f"[SERVER] {username} disconnected. {e}")
     finally:
         with clients_lock:
             clients[:] = [(c, u) for c, u in clients if c != conn]

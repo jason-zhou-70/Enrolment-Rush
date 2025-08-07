@@ -38,6 +38,8 @@ class ClientConnection:
         self.sock = None
         self.out_q = queue.Queue()
 
+        self.running = True
+
         # Start networking thread
         threading.Thread(target=self.connect_to_server, daemon=True).start()
 
@@ -56,10 +58,10 @@ class ClientConnection:
             self.sock.connect((self.server_host, self.server_port))
 
             # 2) Send username with newline
-            self.sock.sendall((self.username + '\n').encode())  # Kazi Code
+            self.sock.sendall((self.username + '\n').encode())
 
             buffer = ""
-            while True:
+            while self.running:
                 payload = self.sock.recv(1024).decode()
                 if not payload:
                     break  # connection closed by server
@@ -133,6 +135,7 @@ class ClientConnection:
 
     def disconnect(self):
         try:
+            self.running = False # stops recursive loops from happening
             if self.sock:
                 self.sock.shutdown(socket.SHUT_RDWR)
                 self.sock.close()
