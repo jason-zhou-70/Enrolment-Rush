@@ -171,6 +171,16 @@ def handle_connection(conn, addr):
     """Main loop for each client connection."""
     try:
         username = conn.recv(1024).decode().strip()
+        with clients_lock:
+            existing_usernames = {u for _, u in clients}
+            if username in existing_usernames:
+                payload = {
+                    "type": "username_taken"
+                }
+                data = (json.dumps(payload) + '\n').encode()
+                conn.sendall(data)
+                conn.close()
+                return
         print(f"{username} connected from {addr}")
     except Exception:
         conn.close()
