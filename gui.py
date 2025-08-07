@@ -722,7 +722,7 @@ class CourseCartScreen(tk.Frame):
                                   fg=utils.colours["course_text"], bg=utils.colours["course_container"])
             code_label.pack(anchor='w')
 
-            value_label = tk.Label(label_frame, text=f"{utils.cmpt_courses[self.course_code]}", font=('Arial', 11),
+            value_label = tk.Label(label_frame, text=f"{utils.cmpt_courses[self.course_code]['name']}", font=('Arial', 11),
                                    fg=utils.colours["course_text"], bg=utils.colours["course_container"])
             value_label.pack(anchor='w', pady=(2, 0))
         else:
