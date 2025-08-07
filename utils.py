@@ -7,7 +7,8 @@ colours = {
     "foreground": "white",
     "course_container": "gray",
     "course_text": "white",
-    "label_container": "gray"
+    "label_container": "gray",
+    "player_name_foreground": "blue"
 }
 
 cmpt_courses = {
@@ -488,6 +489,7 @@ cmpt_courses = {
 for info in cmpt_courses_new.values():
     info["available_seats"] = 1
 """
+
 
 def courses_subset(courses):
     """For testing, to create a random subset of half of the courses"""

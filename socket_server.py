@@ -149,7 +149,8 @@ def handle_selection(conn, username, course_code):
             "type":         "round_wait",
             "round":        round_no,
             "player_count": len(player_picks),
-            "users":        list(player_picks)
+            "users":        list(player_picks),
+            "scores":       scores.copy()
         })
 
         # if someone reached the win threshold

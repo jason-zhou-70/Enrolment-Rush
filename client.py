@@ -3,9 +3,10 @@
 import socket
 import threading
 import json
-import queue                # Kazi Code
+import queue
 
 MAX_CLIENTS = 4
+
 
 class ClientConnection:
     def __init__(
@@ -14,11 +15,11 @@ class ClientConnection:
         lobby_update_callback=None,
         lobby_fail_callback=None,
         lobby_success_callback=None,
-        round_update_callback=None,     # Kazi Code
-        seat_update_callback=None,      # Kazi Code
-        game_over_callback=None,        # Kazi Code
+        round_update_callback=None,
+        seat_update_callback=None,
+        game_over_callback=None,
         server_host='127.0.0.1',        # testing
-        # server_host='165.227.45.38',   # final demo: Digital Ocean Droplet
+        # server_host='165.227.45.38',  # final demo
         server_port=11888
     ):
         self.server_host = server_host
@@ -28,18 +29,18 @@ class ClientConnection:
         self.lobby_fail_callback = lobby_fail_callback
         self.lobby_success_callback = lobby_success_callback
 
-        self.round_update_callback = round_update_callback      # Kazi Code
-        self.seat_update_callback  = seat_update_callback       # Kazi Code
-        self.game_over_callback    = game_over_callback         # Kazi Code
+        self.round_update_callback = round_update_callback
+        self.seat_update_callback = seat_update_callback
+        self.game_over_callback = game_over_callback
 
         self.sock = None
-        self.out_q = queue.Queue()                              # Kazi Code
+        self.out_q = queue.Queue()
 
         # Start networking thread
         threading.Thread(target=self.connect_to_server, daemon=True).start()
 
     # Public helper to send any JSON message to the server
-    def send(self, data):                                       # Kazi Code
+    def send(self, data):
         try:
             if self.sock:
                 self.sock.sendall((json.dumps(data) + '\n').encode())
@@ -83,11 +84,11 @@ class ClientConnection:
                                 self.lobby_success_callback(True)
                                 self.lobby_success_callback = None
 
-                    elif msg_type == "round_start":             # Kazi Code
+                    elif msg_type == "round_start":
                         if self.round_update_callback:
                             self.round_update_callback(message)
 
-                    elif msg_type == "seat_update":             # Kazi Code
+                    elif msg_type == "seat_update":
                         if self.seat_update_callback:
                             seat_denied = message.get("denied")
                             if seat_denied == True:
@@ -101,18 +102,17 @@ class ClientConnection:
                                     "denied": False
                                 })
 
-                    elif msg_type == "round_wait":              # Kazi Code: new
+                    elif msg_type == "round_wait":
                         if self.round_update_callback:
                             self.round_update_callback(message)
 
-                    elif msg_type == "round_over":              # Kazi Code
+                    elif msg_type == "round_over":
                         if self.round_update_callback:
                             self.round_update_callback(message)
 
-                    elif msg_type == "game_over":               # Kazi Code
+                    elif msg_type == "game_over":
                         if self.game_over_callback:
                             self.game_over_callback(message)
-
 
         except Exception as e:
             print(f"Error connecting to server: {e}")
