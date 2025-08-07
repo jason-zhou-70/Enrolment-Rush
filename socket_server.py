@@ -205,13 +205,28 @@ def handle_connection(conn, addr):
             if not data:
                 raise ConnectionResetError
             buffer += data
+
             while '\n' in buffer:
                 line, buffer = buffer.split('\n', 1)
                 if not line:
                     continue
-                msg = json.loads(line)
-                if msg.get("type") == "select_course":
-                    handle_selection(conn, username, msg["course_code"])
+
+                try:
+                    msg = json.loads(line)
+                    if not isinstance(msg, dict) or not msg.get("type"):
+                        print(f"[SERVER] Invalid message from {username}: {line}")
+                        continue
+
+                    if msg.get("type") == "select_course":
+                        course_code = msg.get("course_code")
+                        if course_code:
+                            handle_selection(conn, username, msg["course_code"])
+                        else:
+                            print(f"[SERVER] Missing course_code from {username}")
+
+                except json.JSONDecodeError as e:
+                    print(f"[SERVER] Invalid JSON from {username}: {line} - {e}")
+                    continue
     except Exception as e:
         print(f"[SERVER] {username} disconnected: {e}")
     finally:
