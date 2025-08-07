@@ -37,6 +37,7 @@ def cleanup_pycache():
                 except:
                     pass
 
+
 atexit.register(cleanup_pycache)
 
 
@@ -45,11 +46,25 @@ def broadcast(message):
     data = (json.dumps(message) + '\n').encode()
     with clients_lock:
         targets = [conn for conn, _ in clients]
+
+    dead_connections = [] # used to remove dead connections from clients list
     for sock in targets:
         try:
             sock.sendall(data)
-        except:
-            pass
+
+        # means connection is down
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, OSError) as e:
+            print(f"[SERVER] Connection lost during broadcast: {e}")
+            dead_connections.append(sock)
+        except Exception as e:
+            print(f"[SERVER] Unexpected error during broadcast: {e}")
+            dead_connections.append(sock)
+
+    if dead_connections:
+        with clients_lock:
+            global clients
+            clients = [(conn, username) for conn, username in clients
+                      if conn not in dead_connections]
 
 
 def update_lobby():
