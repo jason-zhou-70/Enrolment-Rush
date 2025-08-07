@@ -284,6 +284,23 @@ class ChooseNameScreen(tk.Frame):
         self.local_username = self.textbox.get('1.0', tk.END).strip()  # strip newline and whitespace
         print(f"[GUI] get_username -> {self.local_username!r}")  # debug
         self.gui_controller.local_username = self.local_username  # local username tracker
+        
+        # We'll add some basic checks that can be done entirely client sided before we create a client
+
+        if not self.local_username:
+            messagebox.showerror(
+                "Invalid Username",
+                "Username cannot be empty."
+            )
+            return
+        
+        if len(self.local_username) > 16:
+            messagebox.showerror(
+                "Invalid Username",
+                "Username must be 16 characters or fewer."
+            )
+            return
+
 
         waiting_screen = self.gui_controller.screens["waiting_to_join"]  # grab waiting screen
         
