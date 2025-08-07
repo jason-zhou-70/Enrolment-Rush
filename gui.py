@@ -286,6 +286,17 @@ class ChooseNameScreen(tk.Frame):
         self.gui_controller.local_username = self.local_username  # local username tracker
 
         waiting_screen = self.gui_controller.screens["waiting_to_join"]  # grab waiting screen
+        
+        def catch_duplicate_username():
+            self.gui_controller.root.after(0, lambda: messagebox.showerror(
+                "Username unavailable",
+                "Username has already been taken"
+            ))
+            if self.client_connection:
+                self.client_connection.disconnect()
+                self.client_connection = None
+                self.gui_controller.client_connection = None
+            self.gui_controller.show_screen("choose_name")
 
         def catch_connection_error(err):  # Shows error if server isn't on
             print(f"Cannot establish connection with server! Check if the server is on.\nErr:{err}")
@@ -305,6 +316,7 @@ class ChooseNameScreen(tk.Frame):
 
         self.client_connection = ClientConnection(  # keep reference so it isn't garbage-collected
             self.local_username,
+            username_fail_callback=catch_duplicate_username,
             lobby_update_callback=waiting_screen.network_update,
             lobby_fail_callback=catch_connection_error,
             lobby_success_callback=on_connection_success,
