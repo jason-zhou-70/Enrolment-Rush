@@ -121,26 +121,35 @@ def finish_round():
 def handle_selection(conn, username, course_code):
     """Process a client's course pick."""
     with game_lock:
-        seats  = seat_map.get(course_code, 0)
+        seats = seat_map.get(course_code, 0)
         denied = seats <= 0
 
         # notify everyone of this pick attempt
-        broadcast({
-            "type":        "seat_update",
-            "course_code": course_code,
-            "seats_left":  max(seats, 0),
-            "username":    username,
-            "denied":      denied
-        })
-
         if denied:
+            # broadcast denial immediately
+            broadcast({
+                "type":        "seat_update",
+                "course_code": course_code,
+                "seats_left":  0,
+                "username":    username,
+                "denied":      True
+            })
             return
 
-        # allocate seat and award points
+        # successfully allocate seat and award points
         seat_map[course_code] -= 1
         pts = next(c["points"] for c in round_courses if c["code"] == course_code)
         scores[username] = scores.get(username, 0) + pts
         player_picks.add(username)
+
+        # broadcast with the updated seat count
+        broadcast({
+            "type": "seat_update",
+            "course_code": course_code,
+            "seats_left": seat_map[course_code] ,  # updated seat count
+            "username": username,
+            "denied": False
+        })
 
         everyone_done = (len(player_picks) == min(len(clients), MAX_CLIENTS))
 
