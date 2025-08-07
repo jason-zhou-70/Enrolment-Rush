@@ -12,6 +12,7 @@ class ClientConnection:
     def __init__(
         self,
         username,
+        username_fail_callback=None,
         lobby_update_callback=None,
         lobby_fail_callback=None,
         lobby_success_callback=None,
@@ -25,6 +26,7 @@ class ClientConnection:
         self.server_host = server_host
         self.server_port = server_port
         self.username = username
+        self.username_fail_callback = username_fail_callback
         self.lobby_update_callback = lobby_update_callback
         self.lobby_fail_callback = lobby_fail_callback
         self.lobby_success_callback = lobby_success_callback
@@ -74,7 +76,11 @@ class ClientConnection:
                     msg_type = message.get("type")
 
                     # ---------- ROUTE BY MESSAGE TYPE --------------------- #
-                    if msg_type == "lobby":
+                    if msg_type == "username_taken":
+                        if self.username_fail_callback:
+                            self.username_fail_callback()
+                            return
+                    elif msg_type == "lobby":
                         if self.lobby_update_callback:
                             self.lobby_update_callback(
                                 message["player_count"],
