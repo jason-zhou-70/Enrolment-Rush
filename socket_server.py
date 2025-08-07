@@ -82,7 +82,7 @@ def update_lobby():
 def choose_round_courses():
     """Randomly pick COURSES_PER_ROUND courses and reset seat_map."""
     global round_courses, seat_map
-    pool  = list(utils.cmpt_courses.items())
+    pool = list(utils.cmpt_courses.items())
     picks = random.sample(pool, COURSES_PER_ROUND)
     round_courses = [
         {
@@ -133,7 +133,7 @@ def finish_round():
         start_round()
 
 
-def handle_selection(conn, username, course_code):
+def handle_selection(username, course_code):
     """Process a client's course pick."""
     with game_lock:
         seats = seat_map.get(course_code, 0)
@@ -182,7 +182,7 @@ def handle_selection(conn, username, course_code):
             broadcast({
                 "type":         "game_over",
                 "winner":       username,
-                "final_scores": scores
+                "final_scores": scores.copy()
             })
             return
 
@@ -235,7 +235,7 @@ def handle_connection(conn, addr):
                     if msg.get("type") == "select_course":
                         course_code = msg.get("course_code")
                         if course_code:
-                            handle_selection(conn, username, msg["course_code"])
+                            handle_selection(username, msg["course_code"])
                         else:
                             print(f"[SERVER] Missing course_code from {username}")
 
