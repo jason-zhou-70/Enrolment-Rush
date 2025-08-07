@@ -126,6 +126,12 @@ def finish_round():
         "scores": scores
     })
 
+    # print player scores on the server console
+    print(f"\n[SERVER] Round {finished_round} completed. Current scores:")
+    for username, pts in scores.items():
+        print(f"- {username}: {pts} points")
+
+
     # clear per-round picks
     with game_lock:
         player_picks.clear()
@@ -271,6 +277,7 @@ def main():
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.bind((HOST, PORT))
     server.listen()
+    
     while True:
         conn, addr = server.accept()
         threading.Thread(
