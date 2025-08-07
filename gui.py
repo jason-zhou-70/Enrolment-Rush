@@ -97,12 +97,14 @@ class GUI:
                 self.current_round_courses = msg["courses"]
 
                 self.has_picked_this_round = False
-                self.in_waiting_screen     = False
+                self.start_countdown(self.current_round)
+                self.in_waiting_screen     = False     
+                
 
-                self.show_screen("gameplay_course_selection")
-                self.screens["gameplay_course_selection"].update_courses(
-                    self.current_round_courses
-                )
+                # self.show_screen("gameplay_course_selection")
+                # self.screens["gameplay_course_selection"].update_courses(
+                #     self.current_round_courses
+                # )
 
             # ─── progress update (somebody finished) ───────────────────────
             elif kind == "round_wait":
@@ -192,6 +194,39 @@ class GUI:
         if messagebox.askyesno("Quit?", message="Are you sure you want to quit?"):
             self.root.destroy()
 
+    def start_countdown(self, current_round):
+        screen = None
+        if current_round == 1:
+            screen = self.screens["waiting_to_join"]
+            screen.countdown_text1 = "Game"
+            screen.countdown_text2 = "game"
+        else:
+            screen = self.screens["waiting_next_round"]
+            screen.countdown_text1 = "Next round"
+            screen.countdown_text2 = "next round"
+        screen.countdown_time = 3
+        screen.countdown_active = True
+        
+        def update_countdown():
+            if screen.countdown_active and screen.countdown_time > 0:
+                screen.countdown_label.config(
+                    text=f"{screen.countdown_text1} starting in {screen.countdown_time}..."
+                )
+                screen.countdown_time -= 1
+                self.root.after(1000, update_countdown)  # 1000 ms
+            elif screen.countdown_active:
+                screen.countdown_label.config(text=f"Starting {screen.countdown_text2}!")
+                random_ms = random.randint(100, 2000)
+                self.root.after(random_ms, self.on_countdown_complete)
+                
+        update_countdown()
+                
+    def on_countdown_complete(self):
+        self.show_screen("gameplay_course_selection")
+        self.screens["gameplay_course_selection"].update_courses(
+            self.current_round_courses
+        )
+        
 
 class MenuScreen(tk.Frame):
     def __init__(self, parent, gui_controller):
@@ -323,12 +358,13 @@ class GeneralWaitingScreen(tk.Frame):
             print(f"[GUI] network_update invoked: {player_count} {users}")  # Kazi code: debug
             self.player_names = users.copy()  # Kazi code
             self.update_player_display()  # Kazi code
-            if len(self.player_names) == 4 and not self.countdown_active:  # Kazi code
-                self.start_countdown()  # Kazi code
+            # if len(self.player_names) == 4 and not self.countdown_active:  # Kazi code
+            #     self.start_countdown()  # Kazi code
+                
         self.gui_controller.root.after(0, apply)  # Kazi code: marshal to main thread
 
     def setup(self):
-        title = tk.Label(self, text="Waiting for other players to join...", font=('Arial', 36),
+        title = tk.Label(self, text=self.title_text, font=('Arial', 36),
                          fg=utils.colours["foreground"], bg=utils.colours["background"])
         title.pack(padx=10, pady=10)
 
@@ -444,30 +480,31 @@ class GeneralWaitingScreen(tk.Frame):
             # for cleanup
             self.player_name_labels.extend([player_frame, name_label, joined_label])
 
-    def start_countdown(self):
-        self.countdown_time = 3
-        self.countdown_active = True
-        self.update_countdown()
+    "Countdown logic moved to top-level GUI controller"
+    # def start_countdown(self):
+    #     self.countdown_time = 3
+    #     self.countdown_active = True
+    #     self.update_countdown()
 
-    def update_countdown(self):
-        if self.countdown_active and self.countdown_time > 0:
-            self.countdown_label.config(
-                text=f"{self.countdown_text1} starting in {self.countdown_time}..."
-            )
-            self.countdown_time -= 1
-            self.gui_controller.root.after(1000, self.update_countdown)  # 1000 ms
-        elif self.countdown_active:
-            self.countdown_label.config(text=f"Starting {self.countdown_text2}!")
-            random_ms = random.randint(100, 2000)
-            self.gui_controller.root.after(random_ms, self.on_countdown_complete)
+    # def update_countdown(self):
+    #     if self.countdown_active and self.countdown_time > 0:
+    #         self.countdown_label.config(
+    #             text=f"{self.countdown_text1} starting in {self.countdown_time}..."
+    #         )
+    #         self.countdown_time -= 1
+    #         self.gui_controller.root.after(1000, self.update_countdown)  # 1000 ms
+    #     elif self.countdown_active:
+    #         self.countdown_label.config(text=f"Starting {self.countdown_text2}!")
+    #         random_ms = random.randint(100, 2000)
+    #         self.gui_controller.root.after(random_ms, self.on_countdown_complete)
+
+    # # def on_countdown_complete(self):
+    # #     self.gui_controller.show_screen("gameplay_course_selection")
 
     # def on_countdown_complete(self):
-    #     self.gui_controller.show_screen("gameplay_course_selection")
-
-    def on_countdown_complete(self):
-        # The server will send "round_start" which triggers GUI.on_round_message.
-        # Do NOT jump to CourseSelection here.
-        pass
+    #     # The server will send "round_start" which triggers GUI.on_round_message.
+    #     # Do NOT jump to CourseSelection here.
+    #     pass
 
     def reset_screen(self):
         # self.player_names.clear()
