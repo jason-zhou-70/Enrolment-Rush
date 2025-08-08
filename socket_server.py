@@ -234,9 +234,10 @@ def handle_selection(username, course_code):
             "scores":       scores.copy()
         })
 
-        # if someone reached the win threshold
-        if scores[username] >= POINTS_TO_WIN and winner == None:
+        # if someone reached the win threshold, they are the winner if no one else has won OR if their score is higher than the current winner
+        if scores[username] >= POINTS_TO_WIN and ((winner == None) or scores[username] > scores[winner]):
             winner = username
+                
         elif all(other_points < scores[username] for other_user, other_points in scores.items() if other_user != username):
             leading_player = username
 
