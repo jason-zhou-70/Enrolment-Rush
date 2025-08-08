@@ -19,6 +19,7 @@ class GUI:
         self.root.title("Enrolment Rush v1.0")
         self.current_round_courses = []
         self.local_username = None    # local username for client running this program; is set when player enters name
+        self.game_has_ended = False
 
         # ─── Add these two flags for synchronisation ──────────────────────────
         self.has_picked_this_round = False
@@ -46,7 +47,6 @@ class GUI:
 
     def on_seat_update(self, msg):
         """Called from the network thread -> marshal to Tk main loop first."""
-
         def apply():
             code = msg["course_code"]
             seats = msg.get("seats_left")
@@ -54,13 +54,12 @@ class GUI:
             user = msg["username"]
             sel = self.screens["gameplay_course_selection"]
 
-            # update the seat counts of the courses shown on the selection screen
+            # Update seat counts shown on the selection screen
             for course_info in self.current_round_courses:
                 if course_info["code"] == code:
                     course_info["available_seats"] = seats
                     break
 
-            # immediate visual feedback
             sel.update_course_display(code, seats)
 
             # Only pop up to *this* client
@@ -70,43 +69,59 @@ class GUI:
                         "Seat Taken",
                         f"Sorry, you were too late: {code} is now full."
                     )
-                    # clear your selection so you can try again
                     sel.selected_course.set("__NONE__")
-
                     self.show_screen("gameplay_course_selection")
                 else:
-                    messagebox.showinfo(
-                        "Enrolled!",
-                        f"You successfully enrolled in {code}."
-                    )
-                    # mark that this client has picked for this round
-                    self.has_picked_this_round = True
-                    self.in_waiting_screen     = True
+                    messagebox.showinfo("Enrolled!", f"You successfully enrolled in {code}.")
 
-                    # switch to the waiting-next-round screen
+                    # If the game ended while the modal dialog was open, do nothing else.
+                    if self.game_has_ended:
+                        return
+
+                    # Mark finished locally and move to waiting screen,
+                    # but PRESERVE any counts/points already shown.
+                    self.has_picked_this_round = True
+                    self.in_waiting_screen = True
+
                     wait = self.screens["waiting"]
                     wait.title_text.config(text="Waiting for other players to finish...")
-
-                    wait.back_button.pack_forget()
-
-                    wait.reset_screen()
-                    wait.round_label.config(
-                        text=f"Round {self.current_round}/{self.max_rounds}"
-                    )
+                    wait.reset_screen(preserve_count=True)
+                    wait.round_label.config(text=f"Round {self.current_round}/{self.max_rounds}")
                     self.show_screen("waiting")
 
-        # Always marshal UI updates to the main thread.
         self.root.after(0, apply)
 
+
+
+
     def on_game_over(self, msg):
-        winner = msg["winner"]
-        scores = msg["final_scores"]
-        self.screens["game_over"].update_game_over(winner, scores)
-        self.show_screen("game_over")
+        def apply():
+            print("[GUI] applying game_over UI")
+            self.game_has_ended = True
+            self.in_waiting_screen = False
+            self.has_picked_this_round = False
+
+            winner = msg["winner"]
+            scores = msg["final_scores"]
+            self.screens["game_over"].update_game_over(winner, scores)
+            self.show_screen("game_over")
+        self.root.after(0, apply)
+
+    
+
+
+
+
+
+
+
 
     def on_round_message(self, msg):
         """Called from the network thread -> marshal to Tk main loop first."""
         def apply():
+            if self.game_has_ended:
+                return
+
             kind = msg.get("type")
 
             # ─── round starts ──────────────────────────────────────────────
@@ -116,48 +131,44 @@ class GUI:
 
                 self.has_picked_this_round = False
                 self.start_countdown(self.current_round)
-                self.in_waiting_screen     = False     
+                self.in_waiting_screen = False
 
             # ─── progress update (somebody finished) ───────────────────────
             elif kind == "round_wait":
                 wait = self.screens["waiting"]
                 wait.title_text.config(text="Waiting for other players to finish...")
                 scores = msg.get("scores", {})
+                finished_users = msg.get("users", [])
 
-                # Only update the numbers; never raise the screen again.
                 if self.in_waiting_screen:
-                    # just update the display with new info
-                    wait.network_update(msg["player_count"], msg["users"], scores)
-                elif self.has_picked_this_round:
-                    # we finished but aren't in waiting screen yet, so move us there and update
-                    wait.reset_screen()
+                    wait.network_update(msg["player_count"], finished_users, scores)
+                elif self.has_picked_this_round or (self.local_username in finished_users):
+                    wait.reset_screen(preserve_count=True)  # ← don't wipe points/UI
                     wait.round_label.config(text=f"Round {self.current_round}/{self.max_rounds}")
-                    wait.network_update(msg["player_count"], msg["users"], scores)
+                    wait.network_update(msg["player_count"], finished_users, scores)
                     self.in_waiting_screen = True
                     self.show_screen("waiting")
 
             # ─── everybody finished the round ──────────────────────────────
             elif kind == "round_over":
-                # ignore if we've already advanced to the next round
                 if msg.get("round") != self.current_round:
                     return
 
-                # show the waiting lobby for the *current* round
                 wait = self.screens["waiting"]
                 wait.title_text.config(text="Waiting for other players to finish...")
 
-                # Get the final data from the message
                 final_users = msg.get("users", [])
                 final_scores = msg.get("scores", {})
 
-                # use network_update to display the final results
                 wait.network_update(len(final_users), final_users, final_scores)
-
                 self.in_waiting_screen = True
                 self.show_screen("waiting")
 
-        # always marshal to main/UI thread
         self.root.after(0, apply)
+
+
+
+
                     
     # ---------------------------------------------------------------------- #    
 
@@ -178,10 +189,13 @@ class GUI:
 
     def show_screen(self, screen_name):
         """Bring an existing screen to the front."""
+        # Don't allow anything to replace the Game Over screen
+        if self.game_has_ended and screen_name != "game_over":
+            return
+
         screen = self.screens[screen_name]
 
         if screen_name == "gameplay_course_selection":
-            # always pass a list (possibly empty) to the one-arg update_courses
             screen.update_courses(self.current_round_courses or [])
 
         elif screen_name == "gameplay_course_cart":
@@ -189,6 +203,7 @@ class GUI:
             screen.update_cart(None if selected == "__NONE__" else selected)
 
         screen.tkraise()
+
 
     def next_round(self):
         # just send the player to the waiting screen; the server owns the count
@@ -377,8 +392,9 @@ class ChooseNameScreen(tk.Frame):
 
 
 class GeneralWaitingScreen(tk.Frame):
-    """A base class used for waiting screens. There are two classes that extend this class: one for the beginning of
-    the game WaitingForPlayersScreen, and one for the beginning of the next rounds WaitingForNextRoundScreen. """
+    """A base class used for waiting screens. There are two classes that extend this class:
+    one for the beginning of the game (WaitingForPlayersScreen), and one for next rounds
+    (WaitingForNextRoundScreen)."""
     def __init__(self, parent, gui_controller, title_text="Waiting...", waiting_type=0):
         super().__init__(parent)
         self.round_label = None
@@ -387,6 +403,7 @@ class GeneralWaitingScreen(tk.Frame):
         self.num_players_label = None
         self.back_button = None
         self.player_names = []
+        self.num_finished = 0            # <— finished players reported by server
         self.player_name_labels = []
         self.gui_controller = gui_controller
         self.title_text = title_text
@@ -409,13 +426,14 @@ class GeneralWaitingScreen(tk.Frame):
     # thread-safe lobby update method
     def network_update(self, player_count, users, scores=None):
         def apply():
+            if self.gui_controller.game_has_ended:
+                return
             print(f"[GUI] network_update invoked: {player_count} {users}")  # debug
+            self.num_finished = player_count
             self.player_names = users.copy()
             self.update_player_display(scores)
-            # if len(self.player_names) == 4 and not self.countdown_active:
-            #     self.start_countdown()
-                
         self.gui_controller.root.after(0, apply)  # marshal to main thread
+
 
     def setup(self):
         self.title_text = tk.Label(self, text="", font=('Arial', 36),
@@ -490,7 +508,8 @@ class GeneralWaitingScreen(tk.Frame):
             self.add_player(test_names[len(self.player_names)]) """
 
     def update_player_display(self, scores=None):
-        self.num_players_label.config(text=f"Players: {len(self.player_names)}/4")
+        # self.num_players_label.config(text=f"Players: {len(self.player_names)}/4")
+        self.num_players_label.config(text=f"Players: {self.num_finished}/4")
         self.round_label.config(
             text=f"Round {self.gui_controller.current_round}/{self.gui_controller.max_rounds}"
         )
@@ -540,44 +559,28 @@ class GeneralWaitingScreen(tk.Frame):
             self.player_name_labels.extend([player_frame, name_label, joined_label, points_label])
 
     "Countdown logic moved to top-level GUI controller"
-    # def start_countdown(self):
-    #     self.countdown_time = 3
-    #     self.countdown_active = True
-    #     self.update_countdown()
-
-    # def update_countdown(self):
-    #     if self.countdown_active and self.countdown_time > 0:
-    #         self.countdown_label.config(
-    #             text=f"{self.countdown_text1} starting in {self.countdown_time}..."
-    #         )
-    #         self.countdown_time -= 1
-    #         self.gui_controller.root.after(1000, self.update_countdown)  # 1000 ms
-    #     elif self.countdown_active:
-    #         self.countdown_label.config(text=f"Starting {self.countdown_text2}!")
-    #         random_ms = random.randint(100, 2000)
-    #         self.gui_controller.root.after(random_ms, self.on_countdown_complete)
-
-    # # def on_countdown_complete(self):
-    # #     self.gui_controller.show_screen("gameplay_course_selection")
-
-    # def on_countdown_complete(self):
-    #     # The server will send "round_start" which triggers GUI.on_round_message.
-    #     # Do NOT jump to CourseSelection here.
-    #     pass
-
-    def reset_screen(self):
-        # self.player_names.clear()
+    def reset_screen(self, preserve_count=False):
         self.countdown_time = 3
         self.countdown_active = False
-        self.num_players_label.config(text=f"Players: {len(self.player_names)}/4")
+
+        # Only clear counts and names if we are NOT preserving
+        if not preserve_count:
+            self.num_finished = 0
+            self.player_names.clear()
+            self.num_players_label.config(text=f"Players: {self.num_finished}/4")
+            # Clear the rendered list
+            for label in self.player_name_labels:
+                label.destroy()
+            self.player_name_labels.clear()
+
+        # Always update round label and countdown text
         self.round_label.config(
             text=f"Round {self.gui_controller.current_round}/{self.gui_controller.max_rounds}"
         )
         self.countdown_label.config(text="")
 
-        for label in self.player_name_labels:
-            label.destroy()
-        self.player_name_labels.clear()
+
+
 
 
 class CourseSelectionScreen(tk.Frame):
@@ -814,37 +817,41 @@ class GameOverScreen(tk.Frame):
             bg=utils.colours["background"]
         )
         self.title_label.pack(padx=10, pady=50)
-        
-        
+
         self.players_frame = tk.Frame(self, bg=utils.colours["background"], height=150)
         self.players_frame.pack(fill='both', expand=True, padx=20, pady=20)
         self.players_frame.pack_propagate(False)
 
-        quit_button = tk.Button(self, text="QUIT", font=('Arial', 16, 'bold'), command=self.gui_controller.on_closing)
-        quit_button.pack(padx=20, pady=20)
+        exit_button = tk.Button(
+            self,
+            text="EXIT TO MENU",
+            font=('Arial', 16, 'bold'),
+            command=self.on_exit_to_menu
+        )
+        exit_button.pack(padx=20, pady=20)
 
     def update_game_over(self, winner, scores):
         self.title_label.config(text=f"{winner} Wins!")
-        
+
         score_list = list(scores.items())
-        
-        # Sorting function to sort by scores, and ensure the winner is at the top in case of duplicate top scores
+
+        # Sort by score desc; ensure winner appears on top for tie cases
         def sort_key(item):
             username, score = item
             is_not_winner = (username != winner)
             return (is_not_winner, -score)
-        
+
         score_list.sort(key=sort_key)
-            
+
         for username, score in score_list:
             frame = tk.Frame(self.players_frame, bg=utils.colours["background"])
             frame.pack(pady=2, anchor='center')
-            
+
             if username == self.gui_controller.local_username:
                 fg_colour = utils.colours["player_name_foreground"]
             else:
                 fg_colour = utils.colours["foreground"]
-                
+
             name_label = tk.Label(
                 frame,
                 text=username,
@@ -853,7 +860,7 @@ class GameOverScreen(tk.Frame):
                 bg=utils.colours["background"]
             )
             name_label.pack(side='left')
-            
+
             points_label = tk.Label(
                 frame,
                 text=f" Points: {score}",
@@ -862,5 +869,20 @@ class GameOverScreen(tk.Frame):
                 bg=utils.colours["background"]
             )
             points_label.pack(side='left')
-            
+
             self.player_name_labels.extend([frame, name_label, points_label])
+
+    def on_exit_to_menu(self):
+        # Client socket should already be closed by on_game_over, but be safe:
+        if self.gui_controller.client_connection:
+            self.gui_controller.client_connection.disconnect()
+            self.gui_controller.client_connection = None
+
+        # Allow navigation again (we block non-game-over screens while True)
+        self.gui_controller.game_has_ended = False
+
+        # Reset local game state/UI for a fresh start
+        self.gui_controller.reset_game()
+
+        # Go back to main menu
+        self.gui_controller.show_screen("menu")
