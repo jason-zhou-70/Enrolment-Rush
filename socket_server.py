@@ -66,6 +66,8 @@ def broadcast(message):
     if dead_connections:
         with clients_lock:
             clients = [(conn, username) for conn, username in clients if conn not in dead_connections]
+        # If we pruned everyone and the game had started, shut down.
+        maybe_shutdown_if_empty()
 
 # ─── Clean shutdown support ─────────────────────────────────────────────────
 server_socket = None
@@ -102,6 +104,17 @@ def shutdown_server():
         except Exception:
             pass
         server_socket = None
+
+def maybe_shutdown_if_empty():
+    """If the game has started and all clients are gone, shut the server down."""
+    with clients_lock:
+        no_clients = (len(clients) == 0)
+    with game_lock:
+        started = (round_no > 0)
+
+    if no_clients and started and not shutdown_event.is_set():
+        print("[SERVER] All players disconnected. Shutting down server.")
+        shutdown_server()
 # ────────────────────────────────────────────────────────────────────────────
 
 def update_lobby():
@@ -354,6 +367,7 @@ def handle_connection(conn, addr):
         with clients_lock:
             clients[:] = [(c, u) for c, u in clients if c != conn]
         update_lobby()
+        maybe_shutdown_if_empty()   # ← if everyone is gone mid-game, shut down
         try:
             conn.close()
         except Exception:
