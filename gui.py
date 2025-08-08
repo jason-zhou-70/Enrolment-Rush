@@ -83,8 +83,7 @@ class GUI:
 
     def on_game_over(self, msg):
         winner = msg["winner"]
-        tk.messagebox.showinfo("Game Over", f"{winner} reached 15 points!")
-        self.root.destroy()
+        self.show_screen("game_over")
 
     def on_round_message(self, msg):
         """Called from the network thread -> marshal to Tk main loop first."""
@@ -99,12 +98,6 @@ class GUI:
                 self.has_picked_this_round = False
                 self.start_countdown(self.current_round)
                 self.in_waiting_screen     = False     
-                
-
-                # self.show_screen("gameplay_course_selection")
-                # self.screens["gameplay_course_selection"].update_courses(
-                #     self.current_round_courses
-                # )
 
             # ─── progress update (somebody finished) ───────────────────────
             elif kind == "round_wait":
@@ -131,12 +124,14 @@ class GUI:
                 self.show_screen("waiting_next_round")
 
             # ─── game finished ─────────────────────────────────────────────
+            # For some reason, this never gets triggered?
             elif kind == "game_over":
                 winner = msg["winner"]
-                tk.messagebox.showinfo(
-                    "Game Over", f"{winner} reached {POINTS_TO_WIN} points!"
-                )
-                self.root.destroy()
+                self.show_screen("game_over")
+                # tk.messagebox.showinfo(
+                #     "Game Over", f"{winner} reached {POINTS_TO_WIN} points!"
+                # )
+                # self.root.destroy()
 
         # always marshal to main/UI thread
         self.root.after(0, apply)

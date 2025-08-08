@@ -123,6 +123,23 @@ def finish_round():
     with game_lock:
         finished_round = round_no
 
+    # if there is a winner
+    if winner:
+        broadcast({
+            "type":         "game_over",
+            "winner":       winner,
+            "final_scores": scores.copy()
+        })
+        return
+    # if round cap reached, leading player wins
+    elif finished_round >= MAX_ROUNDS:
+        broadcast({
+            "type":         "game_over",
+            "winner":       leading_player,
+            "final_scores": scores.copy()
+        })
+        return
+        
     # tell everyone the round is over
     broadcast({
         "type":   "round_over",
@@ -140,29 +157,9 @@ def finish_round():
     with game_lock:
         player_picks.clear()
 
-
-    # if nobody has won yet, advance
-    if all(pts < POINTS_TO_WIN for pts in scores.values()) and finished_round < MAX_ROUNDS:
-        # brief delay to let clients process UI updates
-        time.sleep(5)
-        start_round()
-    # if there is a winner
-    elif winner:
-        broadcast({
-            "type":         "game_over",
-            "winner":       winner,
-            "final_scores": scores.copy()
-        })
-        return
-    # if round cap reached, leading player wins
-    else:
-        broadcast({
-            "type":         "game_over",
-            "winner":       leading_player,
-            "final_scores": scores.copy()
-        })
-        return
-
+    # brief delay to let clients process UI updates
+    time.sleep(5)
+    start_round()
 
 def handle_selection(username, course_code):
     """Process a client's course pick."""
