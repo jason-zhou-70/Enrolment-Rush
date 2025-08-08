@@ -70,16 +70,23 @@ def broadcast(message):
 
 
 def update_lobby():
-    """Notify all clients of current lobby membership."""
+    """Notify all clients of current lobby membership and start game if full."""
+    is_full = False
     with clients_lock:
         users = [u for _, u in clients]
         count = len(users)
+        if count == MAX_CLIENTS and round_no == 0:
+            is_full = True
     broadcast({
         "type": "lobby",
         "player_count": count,
         "users": users
     })
 
+    # when lobby is now full, start the game after a delay, as
+    # this gives clients time to render the full lobby before the countdown begins
+    if is_full:
+        threading.Timer(2.0, start_round).start()  # 2 seconds
 
 def choose_round_courses():
     """Randomly pick COURSES_PER_ROUND courses and reset seat_map."""
@@ -118,12 +125,16 @@ def finish_round():
     # snapshot which round is ending
     with game_lock:
         finished_round = round_no
+        # take a snapshot of players and scores before clearing them
+        final_round_players = list(player_picks)
+        final_scores = scores.copy()
 
     # tell everyone the round is over
     broadcast({
         "type":   "round_over",
         "round":  finished_round,
-        "scores": scores
+        "scores": final_scores,
+        "users": final_round_players
     })
 
     # clear per-round picks
@@ -224,10 +235,12 @@ def handle_connection(conn, addr):
         clients.append((conn, username))
     update_lobby()
 
+    '''
+    # --Moved to update_courses method--
     # start game when full
     if len(clients) == MAX_CLIENTS:
         start_round()
-
+    '''
     buffer = ""
     try:
         while True:
