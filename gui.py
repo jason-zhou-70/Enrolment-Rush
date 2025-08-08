@@ -274,6 +274,8 @@ class ChooseNameScreen(tk.Frame):
                                   command=self.get_username)
         submit_button.pack(padx=10, pady=(10, 40))
 
+        self.textbox.bind("<Return>", lambda event: self.get_username())
+
         back_button = tk.Button(self, text="BACK", font=('Arial', 16, 'bold'), command=self.back_to_menu)
         back_button.pack(padx=20, pady=10)
 
