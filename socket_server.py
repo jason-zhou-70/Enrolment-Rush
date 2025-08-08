@@ -16,6 +16,9 @@ COURSES_PER_ROUND  = 5
 POINTS_TO_WIN      = 15
 MAX_ROUNDS         = 6
 
+
+game_courses = {}                   # local copy of cmpt_courses from utils, that can be modified
+
 clients       = []                   # list of (conn, username)
 clients_lock  = threading.Lock()
 
@@ -89,12 +92,16 @@ def update_lobby():
     # when lobby is now full, start the game after a delay, as
     # this gives clients time to render the full lobby before the countdown begins
     if is_full:
-        threading.Timer(2.0, start_round).start()  # 2 seconds
+        threading.Timer(1.5, start_round).start()  # 1.5 seconds
+
 
 def choose_round_courses():
     """Randomly pick COURSES_PER_ROUND courses and reset seat_map."""
-    global round_courses, seat_map
-    pool = list(utils.cmpt_courses.items())
+    global round_courses, seat_map, game_courses
+
+    # pool of courses only with nonzero seats
+    pool = [(code, info) for code, info in game_courses.items() if info["available_seats"] > 0]
+
     picks = random.sample(pool, COURSES_PER_ROUND)
     round_courses = [
         {
@@ -111,8 +118,13 @@ def choose_round_courses():
 
 def start_round():
     """Increment round number, choose courses, broadcast round_start."""
-    global round_no
+    global round_no, game_courses
     with game_lock:
+        # initialize the game's course list on round 1
+        if round_no == 0:
+            # deep copy to avoid modifying utils.cmpt_courses
+            game_courses = {code: info.copy() for code, info in utils.cmpt_courses.items()}
+
         round_no += 1
         choose_round_courses()
         payload = {
@@ -194,8 +206,13 @@ def handle_selection(username, course_code):
             })
             return
 
-        # successfully allocate seat and award points
+        # successfully allocate seat:
+        # decrease count in temporary seat_map and persistent
+        # list of all courses for this game, game_courses
         seat_map[course_code] -= 1
+        game_courses[course_code]["available_seats"] -= 1
+
+        # award points
         pts = next(c["points"] for c in round_courses if c["code"] == course_code)
         scores[username] = scores.get(username, 0) + pts
         player_picks.add(username)
