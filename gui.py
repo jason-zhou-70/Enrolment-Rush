@@ -15,7 +15,7 @@ class GUI:
     def __init__(self):
         # tkinter window constructor
         self.root = tk.Tk()
-        self.root.geometry("800x800")
+        self.root.geometry("900x900")
         self.root.title("Enrolment Rush v1.0")
         self.current_round_courses = []
         self.local_username = None    # local username for client running this program; is set when player enters name
@@ -294,8 +294,6 @@ class ChooseNameScreen(tk.Frame):
         submit_button = tk.Button(self, text="SUBMIT", font=('Arial', 28, 'bold'), relief='flat',
                                   command=self.get_username)
         submit_button.pack(padx=10, pady=(10, 40))
-
-        self.textbox.bind("<Return>", lambda event: self.get_username())
 
         back_button = tk.Button(self, text="BACK", font=('Arial', 16, 'bold'), command=self.back_to_menu)
         back_button.pack(padx=20, pady=10)
