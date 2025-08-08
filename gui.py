@@ -281,6 +281,7 @@ class ChooseNameScreen(tk.Frame):
         super().__init__(parent)
         self.local_username = None  # this will be the username for the specific client running this game
         self.textbox = None
+        self.client_connection = None
         self.gui_controller = gui_controller
         self.config(bg=utils.colours["background"])
         self.setup()
