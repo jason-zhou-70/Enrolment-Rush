@@ -14,7 +14,7 @@ HOST, PORT         = '0.0.0.0', 11888
 MAX_CLIENTS        = 4
 COURSES_PER_ROUND  = 5
 POINTS_TO_WIN      = 8
-MAX_ROUNDS         = 2
+MAX_ROUNDS         = 6
 
 game_courses = {}                   # local copy of cmpt_courses from utils, that can be modified
 

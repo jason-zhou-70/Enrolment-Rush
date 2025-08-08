@@ -85,6 +85,7 @@ class GUI:
 
                     wait = self.screens["waiting"]
                     wait.title_text.config(text="Waiting for other players to finish...")
+                    wait.back_button.pack_forget()
                     wait.reset_screen(preserve_count=True)
                     wait.round_label.config(text=f"Round {self.current_round}/{self.max_rounds}")
                     self.show_screen("waiting")
