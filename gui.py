@@ -7,7 +7,7 @@ import socket_server
 import utils
 import random
 from client import ClientConnection
-from socket_server import POINTS_TO_WIN
+from socket_server import POINTS_TO_WIN, MAX_ROUNDS
 
 
 class GUI:
@@ -32,7 +32,7 @@ class GUI:
         self.container.pack(fill="both", expand=True)
 
         self.current_round = 1
-        self.max_rounds = 3
+        self.max_rounds = MAX_ROUNDS
         self.current_round_courses = []  # list of 5 dicts from server
         self.client_connection = None
 
@@ -302,6 +302,8 @@ class ChooseNameScreen(tk.Frame):
                                   command=self.get_username)
         submit_button.pack(padx=10, pady=(10, 40))
 
+        self.textbox.bind("<Return>", lambda event: self.get_username())
+
         back_button = tk.Button(self, text="BACK", font=('Arial', 16, 'bold'), command=self.back_to_menu)
         back_button.pack(padx=20, pady=10)
 
@@ -312,6 +314,21 @@ class ChooseNameScreen(tk.Frame):
         self.local_username = self.textbox.get('1.0', tk.END).strip()  # strip newline and whitespace
         print(f"[GUI] get_username -> {self.local_username!r}")  # debug
         self.gui_controller.local_username = self.local_username  # local username tracker
+        
+        # We'll add some basic checks that can be done entirely client sided before we create a client
+        if not self.local_username:
+            messagebox.showerror(
+                "Invalid Username",
+                "Username cannot be empty."
+            )
+            return
+        
+        if len(self.local_username) > 16:
+            messagebox.showerror(
+                "Invalid Username",
+                "Username must be 16 characters or fewer."
+            )
+            return
 
         waiting_screen = self.gui_controller.screens["waiting"]  # grab waiting screen
         waiting_screen.title_text.config(text="Waiting for other players to join...")
@@ -341,7 +358,7 @@ class ChooseNameScreen(tk.Frame):
             else:
                 print("Connection not established")
 
-        print(f"[GUI] waiting_screen.network_update = {waiting_screen.network_update}")  # Kazi code: debug
+        print(f"[GUI] waiting_screen.network_update = {waiting_screen.network_update}")  # debug
 
         self.client_connection = ClientConnection(  # keep reference so it isn't garbage-collected
             self.local_username,
@@ -349,13 +366,13 @@ class ChooseNameScreen(tk.Frame):
             lobby_update_callback=waiting_screen.network_update,
             lobby_fail_callback=catch_connection_error,
             lobby_success_callback=on_connection_success,
-            round_update_callback=self.gui_controller.on_round_message, # Kazi Code
-            seat_update_callback=self.gui_controller.on_seat_update,    # Kazi Code
-            game_over_callback=self.gui_controller.on_game_over         # Kazi Code
+            round_update_callback=self.gui_controller.on_round_message,
+            seat_update_callback=self.gui_controller.on_seat_update,
+            game_over_callback=self.gui_controller.on_game_over
         )
         self.gui_controller.client_connection = self.client_connection
 
-        print("[GUI] ClientConnection created.")  # Kazi code: debug
+        print("[GUI] ClientConnection created.")  # debug
 
     def back_to_menu(self):
         if self.client_connection:
@@ -450,8 +467,17 @@ class GeneralWaitingScreen(tk.Frame):
         add_player_btn.pack(padx=10, pady=10)
 
         back_button = tk.Button(button_frame, text="Back", font=('Arial', 16, 'bold'), relief='flat', width=14,
-                                height=2, command=lambda: self.gui_controller.show_screen("gameplay_course_selection"))
+                                height=2, command=self.on_back_pressed)
         back_button.pack(padx=10, pady=20)
+
+    def on_back_pressed(self):
+        # Safely disconnect and delete client connection
+        if self.gui_controller.client_connection:
+            self.gui_controller.client_connection.disconnect()
+            self.gui_controller.client_connection = None
+
+        # Show the choose_name screen
+        self.gui_controller.show_screen("choose_name")
 
     def add_player(self, player_name):
         if len(self.player_names) < 4:
@@ -626,12 +652,12 @@ class CourseSelectionScreen(tk.Frame):
         self.create_course_boxes(self.courses_frame, course_list)
 
     # ----------- NEW: disable when seats hit zero ------------------------- #
-    def disable_course_if_full(self, code, seats_left):    # Kazi Code
+    def disable_course_if_full(self, code, seats_left):
         btn = self.course_vars.get(code)
         if btn and seats_left == 0:
             btn.config(state='disabled')
 
-    def create_course_boxes(self, parent, course_list):  # Kazi Code
+    def create_course_boxes(self, parent, course_list):
         # remove any old “none” radio button
         if hasattr(self, 'none_button') and self.none_button:
             self.none_button.destroy()

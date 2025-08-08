@@ -14,17 +14,20 @@ HOST, PORT         = '0.0.0.0', 11888
 MAX_CLIENTS        = 4
 COURSES_PER_ROUND  = 5
 POINTS_TO_WIN      = 15
+MAX_ROUNDS         = 6
 
 clients       = []                   # list of (conn, username)
 clients_lock  = threading.Lock()
 
 # ─── mutable game state (protected by game_lock) ────────────────────────────
-game_lock     = threading.Lock()
-round_no      = 0
-round_courses = []                   # list of 5 dicts for current round
-seat_map      = {}                   # course_code -> seats left
-scores        = {}                   # username -> accumulated points
-player_picks  = set()                # usernames who have picked this round
+game_lock      = threading.Lock()
+round_no       = 0
+round_courses  = []                   # list of 5 dicts for current round
+seat_map       = {}                   # course_code -> seats left
+scores         = {}                   # username -> accumulated points
+player_picks   = set()                # usernames who have picked this round
+winner         = None                 # first person to hit 15
+leading_player = None                 # if round cap is reached, winner is leading_player
 # ───────────────────────────────────────────────────────────────────────────
 
 
@@ -122,6 +125,7 @@ def start_round():
 
 def finish_round():
     """Broadcast round_over (with round number), clear picks, then start next round."""
+    global round_no, winner, leading_player
     # snapshot which round is ending
     with game_lock:
         finished_round = round_no
@@ -137,20 +141,43 @@ def finish_round():
         "users": final_round_players
     })
 
+    # print player scores on the server console
+    print(f"\n[SERVER] Round {finished_round} completed. Current scores:")
+    for username, pts in scores.items():
+        print(f"- {username}: {pts} points")
+
+
     # clear per-round picks
     with game_lock:
         player_picks.clear()
 
-    # brief delay to let clients process UI updates
-    time.sleep(5)
 
     # if nobody has won yet, advance
-    if all(pts < POINTS_TO_WIN for pts in scores.values()):
+    if all(pts < POINTS_TO_WIN for pts in scores.values()) and finished_round < MAX_ROUNDS:
+        # brief delay to let clients process UI updates
+        time.sleep(5)
         start_round()
+    # if there is a winner
+    elif winner:
+        broadcast({
+            "type":         "game_over",
+            "winner":       winner,
+            "final_scores": scores.copy()
+        })
+        return
+    # if round cap reached, leading player wins
+    else:
+        broadcast({
+            "type":         "game_over",
+            "winner":       leading_player,
+            "final_scores": scores.copy()
+        })
+        return
 
 
 def handle_selection(username, course_code):
     """Process a client's course pick."""
+    global winner, leading_player
     with game_lock:
         seats = seat_map.get(course_code, 0)
         denied = seats <= 0
@@ -194,13 +221,10 @@ def handle_selection(username, course_code):
         })
 
         # if someone reached the win threshold
-        if scores[username] >= POINTS_TO_WIN:
-            broadcast({
-                "type":         "game_over",
-                "winner":       username,
-                "final_scores": scores.copy()
-            })
-            return
+        if scores[username] >= POINTS_TO_WIN and winner == None:
+            winner = username
+        elif all(other_points < scores[username] for other_user, other_points in scores.items() if other_user != username):
+            leading_player = username
 
     # finish the round and start next if all have picked
     if everyone_done:
@@ -271,7 +295,7 @@ def handle_connection(conn, addr):
                     print(f"[SERVER] Invalid JSON from {username}: {line} - {e}")
                     continue
     except Exception as e:
-        print(f"[SERVER] {username} disconnected: {e}")
+        print(f"[SERVER] {username} disconnected. {e}")
     finally:
         with clients_lock:
             clients[:] = [(c, u) for c, u in clients if c != conn]
@@ -284,6 +308,7 @@ def main():
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.bind((HOST, PORT))
     server.listen()
+    
     while True:
         conn, addr = server.accept()
         threading.Thread(
