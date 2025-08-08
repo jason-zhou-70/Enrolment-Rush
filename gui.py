@@ -295,8 +295,6 @@ class ChooseNameScreen(tk.Frame):
                                   command=self.get_username)
         submit_button.pack(padx=10, pady=(10, 40))
 
-        self.textbox.bind("<Return>", lambda event: self.get_username())
-
         back_button = tk.Button(self, text="BACK", font=('Arial', 16, 'bold'), command=self.back_to_menu)
         back_button.pack(padx=20, pady=10)
 
@@ -337,7 +335,7 @@ class ChooseNameScreen(tk.Frame):
                 self.gui_controller.client_connection = None
             self.gui_controller.show_screen("choose_name")
 
-        def catch_connection_error(err):  # Shows error if server isn't on
+        def catch_connection_error(err):  # Shows erroFr if server isn't on
             print(f"Cannot establish connection with server! Check if the server is on.\nErr:{err}")
             self.gui_controller.root.after(0, lambda: messagebox.showerror(
                 "Cannot establish connection with server",
