@@ -37,7 +37,6 @@ class ClientConnection:
 
         self.sock = None
         self.out_q = queue.Queue()
-
         self.running = True
 
         # Start networking thread
@@ -84,20 +83,20 @@ class ClientConnection:
                             return
 
                     elif msg_type == "game_in_progress":  # Kazi Code
-                        # Server refuses late joiners / full room            
-                        reason = message.get(                                
-                            "reason", "Game already in progress or room is full."  
-                        )                                                    
-                        if self.lobby_fail_callback:                         
-                            self.lobby_fail_callback(reason)                 
-                        self.running = False                                 
-                        try:                                                 
-                            if self.sock:                                    
-                                self.sock.shutdown(socket.SHUT_RDWR)         
-                                self.sock.close()                            
-                        except Exception:                                    
-                            pass                                             
-                        return                                               
+                        # Server refuses late joiners / full room
+                        reason = message.get(
+                            "reason", "Game already in progress or room is full."
+                        )
+                        if self.lobby_fail_callback:
+                            self.lobby_fail_callback(reason)
+                        self.running = False
+                        try:
+                            if self.sock:
+                                self.sock.shutdown(socket.SHUT_RDWR)
+                                self.sock.close()
+                        except Exception:
+                            pass
+                        return
 
                     elif msg_type == "lobby":
                         if self.lobby_update_callback:
@@ -116,7 +115,7 @@ class ClientConnection:
                     elif msg_type == "seat_update":
                         if self.seat_update_callback:
                             seat_denied = message.get("denied")
-                            if seat_denied == True:
+                            if seat_denied is True:
                                 self.seat_update_callback({
                                     **message,
                                     "denied": True
@@ -137,7 +136,17 @@ class ClientConnection:
 
                     elif msg_type == "game_over":
                         if self.game_over_callback:
+                            print("[Client] got game_over:", message)
                             self.game_over_callback(message)
+                        # stop listening so no late messages can overwrite the Game Over screen
+                        self.running = False
+                        try:
+                            if self.sock:
+                                self.sock.shutdown(socket.SHUT_RDWR)
+                                self.sock.close()
+                        except Exception:
+                            pass
+                        return
 
         except Exception as e:
             print(f"Error connecting to server: {e}")
@@ -150,10 +159,9 @@ class ClientConnection:
                 except:
                     pass
 
-
     def disconnect(self):
         try:
-            self.running = False # stops recursive loops from happening
+            self.running = False  # stops recursive loops from happening
             if self.sock:
                 self.sock.shutdown(socket.SHUT_RDWR)
                 self.sock.close()
