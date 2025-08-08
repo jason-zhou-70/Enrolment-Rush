@@ -446,13 +446,13 @@ class GeneralWaitingScreen(tk.Frame):
 
     def setup_buttons(self, button_frame):
         # for testing players joining lobby to move to next gui screen
-        add_player_btn = tk.Button(
+        """ add_player_btn = tk.Button(
             button_frame,
             text="simulate add player",
             command=self.simulate_add_player,
             font=('Arial', 16)
         )
-        add_player_btn.pack(padx=10, pady=10)
+        add_player_btn.pack(padx=10, pady=10) """
 
         back_button = tk.Button(button_frame, text="Back", font=('Arial', 16, 'bold'), relief='flat', width=14,
                                 height=2, command=self.on_back_pressed)
@@ -475,10 +475,10 @@ class GeneralWaitingScreen(tk.Frame):
             if len(self.player_names) == 4:
                 self.start_countdown()
 
-    def simulate_add_player(self):
+    """ def simulate_add_player(self):
         test_names = ['Player 1', 'Player 2', 'Player 3', 'Player 4']
         if len(self.player_names) < 4:
-            self.add_player(test_names[len(self.player_names)])
+            self.add_player(test_names[len(self.player_names)]) """
 
     def update_player_display(self, scores=None):
         self.num_players_label.config(text=f"Players: {len(self.player_names)}/4")
@@ -508,7 +508,7 @@ class GeneralWaitingScreen(tk.Frame):
             # messagetype for joined depending on waitingtype
             if self.waiting_type == 0:
                 joined_text = " joined."
-            else:
+            elif self.waiting_type == 1:
                 joined_text = " is ready."
 
             joined_label = tk.Label(player_frame, text=joined_text, font=('Arial', 18, 'italic'),
