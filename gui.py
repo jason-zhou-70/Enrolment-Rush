@@ -335,7 +335,7 @@ class ChooseNameScreen(tk.Frame):
                 self.gui_controller.client_connection = None
             self.gui_controller.show_screen("choose_name")
 
-        def catch_connection_error(err):  # Shows error if server isn't on
+        def catch_connection_error(err):  # Shows erroFr if server isn't on
             print(f"Cannot establish connection with server! Check if the server is on.\nErr:{err}")
             self.gui_controller.root.after(0, lambda: messagebox.showerror(
                 "Cannot establish connection with server",
