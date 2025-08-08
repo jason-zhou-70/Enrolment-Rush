@@ -54,8 +54,14 @@ class GUI:
             user = msg["username"]
             sel = self.screens["gameplay_course_selection"]
 
-            # Grey out if no seats left
-            sel.disable_course_if_full(code, seats)
+            # update the seat counts of the courses shown on the selection screen
+            for course_info in self.current_round_courses:
+                if course_info["code"] == code:
+                    course_info["available_seats"] = seats
+                    break
+
+            # immediate visual feedback
+            sel.update_course_display(code, seats)
 
             # Only pop up to *this* client
             if user == self.local_username:
@@ -648,10 +654,21 @@ class CourseSelectionScreen(tk.Frame):
         self.create_course_boxes(self.courses_frame, course_list)
 
     # ----------- NEW: disable when seats hit zero ------------------------- #
-    def disable_course_if_full(self, code, seats_left):
-        btn = self.course_vars.get(code)
-        if btn and seats_left == 0:
-            btn.config(state='disabled')
+    def update_course_display(self, code, seats_left):
+        """Updates a course's seat count and disables it if full."""
+        # check if we have stored widgets for this course
+        course_widgets = self.course_vars.get(code)
+        if not course_widgets:
+            return
+
+        # update the text of the seat count label
+        seat_label = course_widgets['seat_label']
+        seat_label.config(text=f"Seats available: {seats_left}")
+
+        # disable the radio button if seats are zero
+        if seats_left <= 0:
+            button = course_widgets['button']
+            button.config(state='disabled')
 
     def create_course_boxes(self, parent, course_list):
         # remove any old “none” radio button
@@ -688,8 +705,10 @@ class CourseSelectionScreen(tk.Frame):
             # right: seats, radio, points
             right = tk.Frame(frame, bg=utils.colours["course_container"])
             right.pack(side='right', padx=(10,0))
-            tk.Label(right, text=f"Seats available: {info['available_seats']}", font=('Arial',12,'bold'),
-                     fg=utils.colours["course_text"], bg=utils.colours["course_container"]).pack(anchor='center')
+
+            seat_label = tk.Label(right, text=f"Seats available: {info['available_seats']}", font=('Arial',12,'bold'),
+                                  fg=utils.colours["course_text"], bg=utils.colours["course_container"])
+            seat_label.pack(anchor='center')
 
             btn = tk.Radiobutton(
                 right,
@@ -702,13 +721,18 @@ class CourseSelectionScreen(tk.Frame):
                 bd=2, highlightthickness=0,
                 command=lambda name=code: self.on_course_select(name)
             )
+
+            # if seats = 0, make button disabled state from the start
+            if info['available_seats'] <= 0:
+                btn.config(state='disabled')
+
             btn.pack(anchor='center', pady=2)
 
             tk.Label(right, text=f"Points: {info['points']}", font=('Arial',10,'bold'), fg=utils.colours["course_text"],
                      bg=utils.colours["course_container"]).pack(anchor='center')
 
-            # store for disable later
-            self.course_vars[code] = btn
+            # store button and seat label for access later
+            self.course_vars[code] = {'button': btn, 'seat_label': seat_label}
 
     def on_course_select(self, course_code):
         pass
