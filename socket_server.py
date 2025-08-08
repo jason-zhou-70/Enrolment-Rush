@@ -247,11 +247,94 @@ def handle_selection(username, course_code):
         finish_round()
 
 
+# def handle_connection(conn, addr):
+#     """Main loop for each client connection."""
+#     try:
+#         username = conn.recv(1024).decode().strip()
+#         username = ''.join(username.split())
+#         with clients_lock:
+#             existing_usernames = {u for _, u in clients}
+#             if username in existing_usernames:
+#                 payload = {
+#                     "type": "username_taken"
+#                 }
+#                 data = (json.dumps(payload) + '\n').encode()
+#                 conn.sendall(data)
+#                 conn.close()
+#                 return
+#         print(f"{username} connected from {addr}")
+#     except Exception:
+#         conn.close()
+#         return
+
+#     # initialize score if new
+#     with game_lock:
+#         scores.setdefault(username, 0)
+
+#     # add to lobby
+#     with clients_lock:
+#         clients.append((conn, username))
+#     update_lobby()
+
+#     '''
+#     # --Moved to update_courses method--
+#     # start game when full
+#     if len(clients) == MAX_CLIENTS:
+#         start_round()
+#     '''
+#     buffer = ""
+#     try:
+#         while True:
+#             data = conn.recv(1024).decode()
+#             if not data:
+#                 raise ConnectionResetError
+#             buffer += data
+
+#             while '\n' in buffer:
+#                 line, buffer = buffer.split('\n', 1)
+#                 if not line:
+#                     continue
+
+#                 try:
+#                     msg = json.loads(line)
+#                     if not isinstance(msg, dict) or not msg.get("type"):
+#                         print(f"[SERVER] Invalid message from {username}: {line}")
+#                         continue
+
+#                     if msg.get("type") == "select_course":
+#                         course_code = msg.get("course_code")
+#                         if course_code:
+#                             handle_selection(username, msg["course_code"])
+#                         else:
+#                             print(f"[SERVER] Missing course_code from {username}")
+
+#                 except json.JSONDecodeError as e:
+#                     print(f"[SERVER] Invalid JSON from {username}: {line} - {e}")
+#                     continue
+#     except Exception as e:
+#         print(f"[SERVER] {username} disconnected. {e}")
+#     finally:
+#         with clients_lock:
+#             clients[:] = [(c, u) for c, u in clients if c != conn]
+#         update_lobby()
+#         conn.close()
+
+
+
+
+
+
+
+
+
 def handle_connection(conn, addr):
     """Main loop for each client connection."""
     try:
+        # Step 1: Receive and sanitize username
         username = conn.recv(1024).decode().strip()
         username = ''.join(username.split())
+
+        # Step 2: Check if username is already taken
         with clients_lock:
             existing_usernames = {u for _, u in clients}
             if username in existing_usernames:
@@ -262,26 +345,39 @@ def handle_connection(conn, addr):
                 conn.sendall(data)
                 conn.close()
                 return
+
+        # Step 3: Reject if game already started or lobby full  # Kazi Code
+        with game_lock, clients_lock:  
+            lobby_full = (len(clients) >= MAX_CLIENTS)  
+            game_in_progress = (round_no > 0)  
+
+        if lobby_full or game_in_progress:  
+            try:  
+                notice = (json.dumps({  
+                    "type": "game_in_progress",  
+                    "reason": "No new connections accepted once the game has started."  
+                }) + '\n').encode()  
+                conn.sendall(notice)  
+            except Exception:  
+                pass  
+            conn.close()  
+            return  
+
         print(f"{username} connected from {addr}")
+
     except Exception:
         conn.close()
         return
 
-    # initialize score if new
+    # Step 4: Initialize score for new player
     with game_lock:
         scores.setdefault(username, 0)
 
-    # add to lobby
+    # Step 5: Add player to lobby
     with clients_lock:
         clients.append((conn, username))
     update_lobby()
 
-    '''
-    # --Moved to update_courses method--
-    # start game when full
-    if len(clients) == MAX_CLIENTS:
-        start_round()
-    '''
     buffer = ""
     try:
         while True:
@@ -318,6 +414,22 @@ def handle_connection(conn, addr):
             clients[:] = [(c, u) for c, u in clients if c != conn]
         update_lobby()
         conn.close()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 def main():

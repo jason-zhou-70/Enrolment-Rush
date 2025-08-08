@@ -82,6 +82,23 @@ class ClientConnection:
                         if self.username_fail_callback:
                             self.username_fail_callback()
                             return
+
+                    elif msg_type == "game_in_progress":  # Kazi Code
+                        # Server refuses late joiners / full room            
+                        reason = message.get(                                
+                            "reason", "Game already in progress or room is full."  
+                        )                                                    
+                        if self.lobby_fail_callback:                         
+                            self.lobby_fail_callback(reason)                 
+                        self.running = False                                 
+                        try:                                                 
+                            if self.sock:                                    
+                                self.sock.shutdown(socket.SHUT_RDWR)         
+                                self.sock.close()                            
+                        except Exception:                                    
+                            pass                                             
+                        return                                               
+
                     elif msg_type == "lobby":
                         if self.lobby_update_callback:
                             self.lobby_update_callback(
@@ -132,6 +149,7 @@ class ClientConnection:
                     self.sock.close()
                 except:
                     pass
+
 
     def disconnect(self):
         try:
