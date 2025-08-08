@@ -575,29 +575,6 @@ class GeneralWaitingScreen(tk.Frame):
         self.player_name_labels.clear()
 
 
-class WaitingForPlayersScreen(GeneralWaitingScreen):
-    def __init__(self, parent, gui_controller):
-        super().__init__(
-            parent,
-            gui_controller,
-            "Waiting for other players to join...",
-            waiting_type=0
-        )
-
-
-class WaitingForNextRoundScreen(GeneralWaitingScreen):
-    def __init__(self, parent, gui_controller):
-        super().__init__(
-            parent,
-            gui_controller,
-            "Waiting for other players to finish round...",
-            waiting_type=1
-        )
-
-    def setup_buttons(self, button_frame):
-        super().setup_buttons(button_frame)  # Use default buttons
-
-
 class CourseSelectionScreen(tk.Frame):
     def __init__(self, parent, gui_controller):
         super().__init__(parent)
