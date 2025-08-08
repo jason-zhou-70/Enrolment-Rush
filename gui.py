@@ -397,6 +397,7 @@ class GeneralWaitingScreen(tk.Frame):
         self.countdown_time = 30  # seconds
         self.countdown_active = False
         self.config(bg=utils.colours["background"])
+        self.waiting_type = waiting_type
 
         self.countdown_text1 = ""
         self.countdown_text2 = ""
@@ -517,13 +518,21 @@ class GeneralWaitingScreen(tk.Frame):
 
             name_label.pack(side='left')
 
-            joined_label = tk.Label(player_frame, text=" joined.", font=('Arial', 18, 'italic'),
+            # messagetype for joined depending on waitingtype
+            if self.waiting_type == 0:
+                joined_text = " joined."
+            else:
+                joined_text = " is ready."
+
+            joined_label = tk.Label(player_frame, text=joined_text, font=('Arial', 18, 'italic'),
                                     fg=utils.colours["foreground"], bg=utils.colours["background"])
             joined_label.pack(side='left')
 
             # points label with safe access
             if scores and name in scores:
                 points_text = f" Points: {scores[name]}"
+            elif self.waiting_type == 0:
+                points_text = ""
             else:
                 points_text = " Points: 0"
 
