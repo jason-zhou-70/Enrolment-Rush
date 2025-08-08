@@ -19,8 +19,8 @@ class ClientConnection:
         round_update_callback=None,
         seat_update_callback=None,
         game_over_callback=None,
-        server_host='127.0.0.1',        # testing
-        # server_host='165.227.45.38',  # final demo
+        # server_host='127.0.0.1',        # testing
+        server_host='165.227.45.38',  # final demo
         server_port=11888
     ):
         self.server_host = server_host
