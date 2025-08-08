@@ -7,7 +7,7 @@ import socket_server
 import utils
 import random
 from client import ClientConnection
-from socket_server import POINTS_TO_WIN
+from socket_server import POINTS_TO_WIN, MAX_ROUNDS
 
 
 class GUI:
@@ -32,7 +32,7 @@ class GUI:
         self.container.pack(fill="both", expand=True)
 
         self.current_round = 1
-        self.max_rounds = 3
+        self.max_rounds = MAX_ROUNDS
         self.current_round_courses = []  # list of 5 dicts from server
         self.client_connection = None
 
