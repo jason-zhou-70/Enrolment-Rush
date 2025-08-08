@@ -87,6 +87,8 @@ class GUI:
                     wait = self.screens["waiting"]
                     wait.title_text.config(text="Waiting for other players to finish...")
 
+                    wait.back_button.pack_forget()
+
                     wait.reset_screen()
                     wait.round_label.config(
                         text=f"Round {self.current_round}/{self.max_rounds}"
@@ -322,6 +324,7 @@ class ChooseNameScreen(tk.Frame):
             return
 
         waiting_screen = self.gui_controller.screens["waiting"]  # grab waiting screen
+        waiting_screen.back_button.pack(padx=10, pady=20) # ensure back button present
         waiting_screen.title_text.config(text="Waiting for other players to join...")
 
         def catch_duplicate_username():
@@ -381,6 +384,7 @@ class GeneralWaitingScreen(tk.Frame):
         self.players_frame = None
         self.countdown_label = None
         self.num_players_label = None
+        self.back_button = None
         self.player_names = []
         self.player_name_labels = []
         self.gui_controller = gui_controller
@@ -458,9 +462,9 @@ class GeneralWaitingScreen(tk.Frame):
         )
         add_player_btn.pack(padx=10, pady=10) """
 
-        back_button = tk.Button(button_frame, text="Back", font=('Arial', 16, 'bold'), relief='flat', width=14,
+        self.back_button = tk.Button(button_frame, text="Back", font=('Arial', 16, 'bold'), relief='flat', width=14,
                                 height=2, command=self.on_back_pressed)
-        back_button.pack(padx=10, pady=20)
+        self.back_button.pack(padx=10, pady=20)
 
     def on_back_pressed(self):
         # Safely disconnect and delete client connection
