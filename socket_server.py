@@ -250,6 +250,7 @@ def handle_connection(conn, addr):
     """Main loop for each client connection."""
     try:
         username = conn.recv(1024).decode().strip()
+        username = ''.join(username.split())
         with clients_lock:
             existing_usernames = {u for _, u in clients}
             if username in existing_usernames:
