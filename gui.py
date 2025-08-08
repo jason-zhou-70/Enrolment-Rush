@@ -92,8 +92,9 @@ class GUI:
 
     def on_game_over(self, msg):
         winner = msg["winner"]
-        tk.messagebox.showinfo("Game Over", f"{winner} reached 15 points!")
-        self.root.destroy()
+        scores = msg["final_scores"]
+        self.screens["game_over"].update_game_over(winner, scores)
+        self.show_screen("game_over")
 
     def on_round_message(self, msg):
         """Called from the network thread -> marshal to Tk main loop first."""
@@ -108,12 +109,6 @@ class GUI:
                 self.has_picked_this_round = False
                 self.start_countdown(self.current_round)
                 self.in_waiting_screen     = False     
-                
-
-                # self.show_screen("gameplay_course_selection")
-                # self.screens["gameplay_course_selection"].update_courses(
-                #     self.current_round_courses
-                # )
 
             # ─── progress update (somebody finished) ───────────────────────
             elif kind == "round_wait":
@@ -152,14 +147,6 @@ class GUI:
 
                 self.in_waiting_screen = True
                 self.show_screen("waiting")
-
-            # ─── game finished ─────────────────────────────────────────────
-            elif kind == "game_over":
-                winner = msg["winner"]
-                tk.messagebox.showinfo(
-                    "Game Over", f"{winner} reached {POINTS_TO_WIN} points!"
-                )
-                self.root.destroy()
 
         # always marshal to main/UI thread
         self.root.after(0, apply)
@@ -809,12 +796,67 @@ class GameOverScreen(tk.Frame):
         super().__init__(parent)
         self.gui_controller = gui_controller
         self.config(bg=utils.colours["background"])
+        self.title_label = None
+        self.players_frame = None
+        self.player_name_labels = []
         self.setup()
 
     def setup(self):
-        title = tk.Label(self,text="GAME OVER",font=('Arial', 48, 'bold'),fg=utils.colours["foreground"],
-                         bg=utils.colours["background"])
-        title.pack(padx=10, pady=50)
+        self.title_label = tk.Label(
+            self,
+            text="GAME OVER",
+            font=('Arial', 48, 'bold'),
+            fg=utils.colours["foreground"],
+            bg=utils.colours["background"]
+        )
+        self.title_label.pack(padx=10, pady=50)
+        
+        
+        self.players_frame = tk.Frame(self, bg=utils.colours["background"], height=150)
+        self.players_frame.pack(fill='both', expand=True, padx=20, pady=20)
+        self.players_frame.pack_propagate(False)
 
         quit_button = tk.Button(self, text="QUIT", font=('Arial', 16, 'bold'), command=self.gui_controller.on_closing)
         quit_button.pack(padx=20, pady=20)
+
+    def update_game_over(self, winner, scores):
+        self.title_label.config(text=f"{winner} Wins!")
+        
+        score_list = list(scores.items())
+        
+        # Sorting function to sort by scores, and ensure the winner is at the top in case of duplicate top scores
+        def sort_key(item):
+            username, score = item
+            is_not_winner = (username != winner)
+            return (is_not_winner, -score)
+        
+        score_list.sort(key=sort_key)
+            
+        for username, score in score_list:
+            frame = tk.Frame(self.players_frame, bg=utils.colours["background"])
+            frame.pack(pady=2, anchor='center')
+            
+            if username == self.gui_controller.local_username:
+                fg_colour = utils.colours["player_name_foreground"]
+            else:
+                fg_colour = utils.colours["foreground"]
+                
+            name_label = tk.Label(
+                frame,
+                text=username,
+                font=('Arial', 18, 'bold'),
+                fg=fg_colour,
+                bg=utils.colours["background"]
+            )
+            name_label.pack(side='left')
+            
+            points_label = tk.Label(
+                frame,
+                text=f" Points: {score}",
+                font=('Arial', 18),
+                fg=utils.colours["foreground"],
+                bg=utils.colours["background"]
+            )
+            points_label.pack(side='left')
+            
+            self.player_name_labels.extend([frame, name_label, points_label])
