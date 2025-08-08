@@ -15,7 +15,7 @@ class GUI:
     def __init__(self):
         # tkinter window constructor
         self.root = tk.Tk()
-        self.root.geometry("800x800")
+        self.root.geometry("900x900")
         self.root.title("Enrolment Rush v1.0")
         self.current_round_courses = []
         self.local_username = None    # local username for client running this program; is set when player enters name
@@ -296,6 +296,7 @@ class ChooseNameScreen(tk.Frame):
         super().__init__(parent)
         self.local_username = None  # this will be the username for the specific client running this game
         self.textbox = None
+        self.client_connection = None
         self.gui_controller = gui_controller
         self.config(bg=utils.colours["background"])
         self.setup()
@@ -339,6 +340,7 @@ class ChooseNameScreen(tk.Frame):
             return
 
         waiting_screen = self.gui_controller.screens["waiting"]  # grab waiting screen
+        waiting_screen.back_button.pack(padx=10, pady=20) # ensure back button present
         waiting_screen.title_text.config(text="Waiting for other players to join...")
 
         def catch_duplicate_username():
@@ -399,7 +401,7 @@ class GeneralWaitingScreen(tk.Frame):
         self.players_frame = None
         self.countdown_label = None
         self.num_players_label = None
-
+        self.back_button = None
         self.player_names = []
         self.num_finished = 0            # <— finished players reported by server
         self.player_name_labels = []
@@ -408,6 +410,7 @@ class GeneralWaitingScreen(tk.Frame):
         self.countdown_time = 30  # seconds
         self.countdown_active = False
         self.config(bg=utils.colours["background"])
+        self.waiting_type = waiting_type
 
         self.countdown_text1 = ""
         self.countdown_text2 = ""
@@ -470,17 +473,17 @@ class GeneralWaitingScreen(tk.Frame):
 
     def setup_buttons(self, button_frame):
         # for testing players joining lobby to move to next gui screen
-        add_player_btn = tk.Button(
+        """ add_player_btn = tk.Button(
             button_frame,
             text="simulate add player",
             command=self.simulate_add_player,
             font=('Arial', 16)
         )
-        add_player_btn.pack(padx=10, pady=10)
+        add_player_btn.pack(padx=10, pady=10) """
 
-        back_button = tk.Button(button_frame, text="Back", font=('Arial', 16, 'bold'), relief='flat', width=14,
+        self.back_button = tk.Button(button_frame, text="Back", font=('Arial', 16, 'bold'), relief='flat', width=14,
                                 height=2, command=self.on_back_pressed)
-        back_button.pack(padx=10, pady=20)
+        self.back_button.pack(padx=10, pady=20)
 
     def on_back_pressed(self):
         # Safely disconnect and delete client connection
@@ -499,10 +502,10 @@ class GeneralWaitingScreen(tk.Frame):
             if len(self.player_names) == 4:
                 self.start_countdown()
 
-    def simulate_add_player(self):
+    """ def simulate_add_player(self):
         test_names = ['Player 1', 'Player 2', 'Player 3', 'Player 4']
         if len(self.player_names) < 4:
-            self.add_player(test_names[len(self.player_names)])
+            self.add_player(test_names[len(self.player_names)]) """
 
     def update_player_display(self, scores=None):
         # self.num_players_label.config(text=f"Players: {len(self.player_names)}/4")
@@ -530,13 +533,21 @@ class GeneralWaitingScreen(tk.Frame):
 
             name_label.pack(side='left')
 
-            joined_label = tk.Label(player_frame, text=" joined.", font=('Arial', 18, 'italic'),
+            # messagetype for joined depending on waitingtype
+            if self.waiting_type == 0:
+                joined_text = " joined."
+            elif self.waiting_type == 1:
+                joined_text = " is ready."
+
+            joined_label = tk.Label(player_frame, text=joined_text, font=('Arial', 18, 'italic'),
                                     fg=utils.colours["foreground"], bg=utils.colours["background"])
             joined_label.pack(side='left')
 
             # points label with safe access
             if scores and name in scores:
                 points_text = f" Points: {scores[name]}"
+            elif self.waiting_type == 0:
+                points_text = ""
             else:
                 points_text = " Points: 0"
 
@@ -570,29 +581,6 @@ class GeneralWaitingScreen(tk.Frame):
 
 
 
-
-
-class WaitingForPlayersScreen(GeneralWaitingScreen):
-    def __init__(self, parent, gui_controller):
-        super().__init__(
-            parent,
-            gui_controller,
-            "Waiting for other players to join...",
-            waiting_type=0
-        )
-
-
-class WaitingForNextRoundScreen(GeneralWaitingScreen):
-    def __init__(self, parent, gui_controller):
-        super().__init__(
-            parent,
-            gui_controller,
-            "Waiting for other players to finish round...",
-            waiting_type=1
-        )
-
-    def setup_buttons(self, button_frame):
-        super().setup_buttons(button_frame)  # Use default buttons
 
 
 class CourseSelectionScreen(tk.Frame):

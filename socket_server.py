@@ -269,6 +269,7 @@ def handle_selection(username, course_code):
             "type":         "round_wait",
             "round":        round_no,
             "player_count": len(player_picks),
+            "current_players": len(clients),
             "users":        list(player_picks),
             "scores":       scores.copy()
         })
