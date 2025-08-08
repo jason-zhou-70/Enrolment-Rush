@@ -92,11 +92,7 @@ class GUI:
         self.root.after(0, apply)
 
 
-    # def on_game_over(self, msg):
-    #     winner = msg["winner"]
-    #     scores = msg["final_scores"]
-    #     self.screens["game_over"].update_game_over(winner, scores)
-    #     self.show_screen("game_over")
+
 
     def on_game_over(self, msg):
         def apply():
@@ -833,37 +829,41 @@ class GameOverScreen(tk.Frame):
             bg=utils.colours["background"]
         )
         self.title_label.pack(padx=10, pady=50)
-        
-        
+
         self.players_frame = tk.Frame(self, bg=utils.colours["background"], height=150)
         self.players_frame.pack(fill='both', expand=True, padx=20, pady=20)
         self.players_frame.pack_propagate(False)
 
-        quit_button = tk.Button(self, text="QUIT", font=('Arial', 16, 'bold'), command=self.gui_controller.on_closing)
-        quit_button.pack(padx=20, pady=20)
+        exit_button = tk.Button(
+            self,
+            text="EXIT TO MENU",
+            font=('Arial', 16, 'bold'),
+            command=self.on_exit_to_menu
+        )
+        exit_button.pack(padx=20, pady=20)
 
     def update_game_over(self, winner, scores):
         self.title_label.config(text=f"{winner} Wins!")
-        
+
         score_list = list(scores.items())
-        
-        # Sorting function to sort by scores, and ensure the winner is at the top in case of duplicate top scores
+
+        # Sort by score desc; ensure winner appears on top for tie cases
         def sort_key(item):
             username, score = item
             is_not_winner = (username != winner)
             return (is_not_winner, -score)
-        
+
         score_list.sort(key=sort_key)
-            
+
         for username, score in score_list:
             frame = tk.Frame(self.players_frame, bg=utils.colours["background"])
             frame.pack(pady=2, anchor='center')
-            
+
             if username == self.gui_controller.local_username:
                 fg_colour = utils.colours["player_name_foreground"]
             else:
                 fg_colour = utils.colours["foreground"]
-                
+
             name_label = tk.Label(
                 frame,
                 text=username,
@@ -872,7 +872,7 @@ class GameOverScreen(tk.Frame):
                 bg=utils.colours["background"]
             )
             name_label.pack(side='left')
-            
+
             points_label = tk.Label(
                 frame,
                 text=f" Points: {score}",
@@ -881,5 +881,20 @@ class GameOverScreen(tk.Frame):
                 bg=utils.colours["background"]
             )
             points_label.pack(side='left')
-            
+
             self.player_name_labels.extend([frame, name_label, points_label])
+
+    def on_exit_to_menu(self):
+        # Client socket should already be closed by on_game_over, but be safe:
+        if self.gui_controller.client_connection:
+            self.gui_controller.client_connection.disconnect()
+            self.gui_controller.client_connection = None
+
+        # Allow navigation again (we block non-game-over screens while True)
+        self.gui_controller.game_has_ended = False
+
+        # Reset local game state/UI for a fresh start
+        self.gui_controller.reset_game()
+
+        # Go back to main menu
+        self.gui_controller.show_screen("menu")
