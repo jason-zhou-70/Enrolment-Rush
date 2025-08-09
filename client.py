@@ -39,10 +39,10 @@ class ClientConnection:
         self.out_q = queue.Queue()
         self.running = True
 
-        # Start networking thread
+        # start networking thread
         threading.Thread(target=self.connect_to_server, daemon=True).start()
 
-    # Public helper to send any JSON message to the server
+    # public helper to send any JSON message to the server
     def send(self, data):
         try:
             if self.sock:
@@ -52,11 +52,11 @@ class ClientConnection:
 
     def connect_to_server(self):
         try:
-            # 1) Create and connect socket
+            # create and connect socket
             self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             self.sock.connect((self.server_host, self.server_port))
 
-            # 2) Send username with newline
+            # send username with newline
             self.sock.sendall((self.username + '\n').encode())
 
             buffer = ""
@@ -66,7 +66,7 @@ class ClientConnection:
                     break  # connection closed by server
                 buffer += payload
 
-                # 3) Process newline-delimited JSON messages
+                # process newline-delimited JSON messages
                 while '\n' in buffer:
                     line, buffer = buffer.split('\n', 1)
 
@@ -76,14 +76,14 @@ class ClientConnection:
                     message = json.loads(line)
                     msg_type = message.get("type")
 
-                    # ---------- ROUTE BY MESSAGE TYPE --------------------- #
+                    # route by message type
                     if msg_type == "username_taken":
                         if self.username_fail_callback:
                             self.username_fail_callback()
                             return
 
-                    elif msg_type == "game_in_progress":  # Kazi Code
-                        # Server refuses late joiners / full room
+                    elif msg_type == "game_in_progress":
+                        # server refuses late joiners / full room
                         reason = message.get(
                             "reason", "Game already in progress or room is full."
                         )

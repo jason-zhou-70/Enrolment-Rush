@@ -3,11 +3,10 @@
 import tkinter as tk
 from tkinter import messagebox
 
-import socket_server
 import utils
 import random
 from client import ClientConnection
-from socket_server import POINTS_TO_WIN, MAX_ROUNDS
+from socket_server import MAX_ROUNDS
 
 
 class GUI:
@@ -78,8 +77,8 @@ class GUI:
                     if self.game_has_ended:
                         return
 
-                    # Mark finished locally and move to waiting screen,
-                    # but PRESERVE any counts/points already shown.
+                    # mark finished locally and move to waiting screen,
+                    # but preserve any counts/points already shown
                     self.has_picked_this_round = True
                     self.in_waiting_screen = True
 
@@ -91,9 +90,6 @@ class GUI:
                     self.show_screen("waiting")
 
         self.root.after(0, apply)
-
-
-
 
     def on_game_over(self, msg):
         def apply():
@@ -107,15 +103,6 @@ class GUI:
             self.screens["game_over"].update_game_over(winner, scores)
             self.show_screen("game_over")
         self.root.after(0, apply)
-
-    
-
-
-
-
-
-
-
 
     def on_round_message(self, msg):
         """Called from the network thread -> marshal to Tk main loop first."""
@@ -144,7 +131,7 @@ class GUI:
                 if self.in_waiting_screen:
                     wait.network_update(msg["player_count"], finished_users, scores)
                 elif self.has_picked_this_round or (self.local_username in finished_users):
-                    wait.reset_screen(preserve_count=True)  # ← don't wipe points/UI
+                    wait.reset_screen(preserve_count=True)  # don't wipe points/UI
                     wait.round_label.config(text=f"Round {self.current_round}/{self.max_rounds}")
                     wait.network_update(msg["player_count"], finished_users, scores)
                     self.in_waiting_screen = True
@@ -167,12 +154,6 @@ class GUI:
 
         self.root.after(0, apply)
 
-
-
-
-                    
-    # ---------------------------------------------------------------------- #    
-
     def init_screens(self):
         """ Each screen is added to the container, and this GUI class is passed as the screen controller. """
         self.screens["menu"] = MenuScreen(self.container, self)
@@ -190,7 +171,7 @@ class GUI:
 
     def show_screen(self, screen_name):
         """Bring an existing screen to the front."""
-        # Don't allow anything to replace the Game Over screen
+        # don't allow anything to replace the game over screen
         if self.game_has_ended and screen_name != "game_over":
             return
 
@@ -203,8 +184,7 @@ class GUI:
             selected = self.screens["gameplay_course_selection"].selected_course.get()
             screen.update_cart(None if selected == "__NONE__" else selected)
 
-        screen.tkraise()
-
+        screen.tkraise()  # bring to front
 
     def next_round(self):
         # just send the player to the waiting screen; the server owns the count
@@ -214,7 +194,6 @@ class GUI:
     def reset_game(self):
         self.current_round = 1
         self.screens["waiting"].reset_screen()
-        # self.screens["gameplay_course_selection"].update_courses()
         self.screens["gameplay_course_selection"].update_courses([])
         self.screens["gameplay_course_cart"].update_cart(None)
 
@@ -331,7 +310,7 @@ class ChooseNameScreen(tk.Frame):
         print(f"[GUI] get_username -> {self.local_username!r}")  # debug
         self.gui_controller.local_username = self.local_username  # local username tracker
         
-        # We'll add some basic checks that can be done entirely client sided before we create a client
+        # client-sided basic checks before we create a client
         if not self.local_username:
             messagebox.showerror(
                 "Invalid Username",
@@ -347,7 +326,7 @@ class ChooseNameScreen(tk.Frame):
             return
 
         waiting_screen = self.gui_controller.screens["waiting"]  # grab waiting screen
-        waiting_screen.back_button.pack(padx=10, pady=20) # ensure back button present
+        waiting_screen.back_button.pack(padx=10, pady=20)  # ensure back button present
         waiting_screen.title_text.config(text="Waiting for other players to join...")
 
         def catch_duplicate_username():
@@ -361,7 +340,7 @@ class ChooseNameScreen(tk.Frame):
                 self.gui_controller.client_connection = None
             self.gui_controller.show_screen("choose_name")
 
-        def catch_connection_error(err):  # Shows erroFr if server isn't on
+        def catch_connection_error(err):  # Shows error if server isn't on
             print(f"Cannot establish connection with server! Check if the server is on.\nErr:{err}")
             self.gui_controller.root.after(0, lambda: messagebox.showerror(
                 "Cannot establish connection with server",
@@ -389,7 +368,7 @@ class ChooseNameScreen(tk.Frame):
         )
         self.gui_controller.client_connection = self.client_connection
 
-        print("[GUI] ClientConnection created.")  # debug
+        print("[GUI] ClientConnection created.")
 
     def back_to_menu(self):
         if self.client_connection:
@@ -410,7 +389,7 @@ class GeneralWaitingScreen(tk.Frame):
         self.num_players_label = None
         self.back_button = None
         self.player_names = []
-        self.num_finished = 0            # <— finished players reported by server
+        self.num_finished = 0  # finished players reported by server
         self.player_name_labels = []
         self.gui_controller = gui_controller
         self.title_text = title_text
@@ -435,12 +414,11 @@ class GeneralWaitingScreen(tk.Frame):
         def apply():
             if self.gui_controller.game_has_ended:
                 return
-            print(f"[GUI] network_update invoked: {player_count} {users}")  # debug
+            print(f"[GUI] network_update invoked: {player_count} {users}")
             self.num_finished = player_count
             self.player_names = users.copy()
             self.update_player_display(scores)
         self.gui_controller.root.after(0, apply)  # marshal to main thread
-
 
     def setup(self):
         self.title_text = tk.Label(self, text="", font=('Arial', 36),
@@ -479,15 +457,6 @@ class GeneralWaitingScreen(tk.Frame):
         self.setup_buttons(button_frame)
 
     def setup_buttons(self, button_frame):
-        # for testing players joining lobby to move to next gui screen
-        """ add_player_btn = tk.Button(
-            button_frame,
-            text="simulate add player",
-            command=self.simulate_add_player,
-            font=('Arial', 16)
-        )
-        add_player_btn.pack(padx=10, pady=10) """
-
         self.back_button = tk.Button(button_frame, text="Back", font=('Arial', 16, 'bold'), relief='flat', width=14,
                                 height=2, command=self.on_back_pressed)
         self.back_button.pack(padx=10, pady=20)
@@ -501,21 +470,7 @@ class GeneralWaitingScreen(tk.Frame):
         # Show the choose_name screen
         self.gui_controller.show_screen("choose_name")
 
-    def add_player(self, player_name):
-        if len(self.player_names) < 4:
-            self.player_names.append(player_name)
-            self.update_player_display()
-
-            if len(self.player_names) == 4:
-                self.start_countdown()
-
-    """ def simulate_add_player(self):
-        test_names = ['Player 1', 'Player 2', 'Player 3', 'Player 4']
-        if len(self.player_names) < 4:
-            self.add_player(test_names[len(self.player_names)]) """
-
     def update_player_display(self, scores=None):
-        # self.num_players_label.config(text=f"Players: {len(self.player_names)}/4")
         self.num_players_label.config(text=f"Players: {self.num_finished}/4")
         self.round_label.config(
             text=f"Round {self.gui_controller.current_round}/{self.gui_controller.max_rounds}"
@@ -570,24 +525,21 @@ class GeneralWaitingScreen(tk.Frame):
         self.countdown_time = 3
         self.countdown_active = False
 
-        # Only clear counts and names if we are NOT preserving
+        # only clear counts and names if we are not preserving
         if not preserve_count:
             self.num_finished = 0
             self.player_names.clear()
             self.num_players_label.config(text=f"Players: {self.num_finished}/4")
-            # Clear the rendered list
+            # clear the rendered list
             for label in self.player_name_labels:
                 label.destroy()
             self.player_name_labels.clear()
 
-        # Always update round label and countdown text
+        # always update round label and countdown text
         self.round_label.config(
             text=f"Round {self.gui_controller.current_round}/{self.gui_controller.max_rounds}"
         )
         self.countdown_label.config(text="")
-
-
-
 
 
 class CourseSelectionScreen(tk.Frame):
@@ -643,7 +595,6 @@ class CourseSelectionScreen(tk.Frame):
         # build UI from the server’s list of dicts
         self.create_course_boxes(self.courses_frame, course_list)
 
-    # ----------- NEW: disable when seats hit zero ------------------------- #
     def update_course_display(self, code, seats_left):
         """Updates a course's seat count and disables it if full."""
         # check if we have stored widgets for this course
@@ -880,15 +831,15 @@ class GameOverScreen(tk.Frame):
             self.player_name_labels.extend([frame, name_label, points_label])
 
     def on_exit_to_menu(self):
-        # Client socket should already be closed by on_game_over, but be safe:
+        # client socket should already be closed by on_game_over, but be safe
         if self.gui_controller.client_connection:
             self.gui_controller.client_connection.disconnect()
             self.gui_controller.client_connection = None
 
-        # Allow navigation again (we block non-game-over screens while True)
+        # allow navigation again (we block non-game-over screens while True)
         self.gui_controller.game_has_ended = False
 
-        # Reset local game state/UI for a fresh start
+        # reset local game state/UI for a fresh start
         self.gui_controller.reset_game()
 
         # Go back to main menu

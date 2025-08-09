@@ -484,16 +484,5 @@ cmpt_courses = {
     }
 }
 
-"""
-# Not needed, consider removing
-for info in cmpt_courses_new.values():
-    info["available_seats"] = 1
-"""
 
 
-def courses_subset(courses):
-    """For testing, to create a random subset of half of the courses"""
-    course_items = list(courses.items())
-    random_indices = sorted(random.sample(range(len(course_items)), len(course_items) // 2))
-    random_courses = dict(course_items[i] for i in random_indices)
-    return random_courses

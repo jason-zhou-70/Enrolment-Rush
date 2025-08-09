@@ -32,6 +32,7 @@ winner         = None                 # first person to hit threshold
 leading_player = None                 # if round cap is reached, winner is leading_player
 # ───────────────────────────────────────────────────────────────────────────
 
+
 def cleanup_pycache():
     """Remove __pycache__ directories on exit."""
     for root, dirs, _ in os.walk('.'):
@@ -42,7 +43,9 @@ def cleanup_pycache():
                 except:
                     pass
 
+
 atexit.register(cleanup_pycache)
+
 
 def broadcast(message):
     """Send a JSON message to all clients without holding the lock during send."""
@@ -82,7 +85,7 @@ def shutdown_server():
 
     print("[SERVER] Shutting down…")
 
-    # Close all client sockets
+    # close all client sockets
     with clients_lock:
         targets = [conn for conn, _ in clients]
     for sock in targets:
@@ -97,13 +100,14 @@ def shutdown_server():
     with clients_lock:
         clients.clear()
 
-    # Close the listening socket (break accept loop)
+    # close the listening socket (break accept loop)
     if server_socket:
         try:
             server_socket.close()
         except Exception:
             pass
         server_socket = None
+
 
 def maybe_shutdown_if_empty():
     """If the game has started and all clients are gone, shut the server down."""
@@ -116,6 +120,7 @@ def maybe_shutdown_if_empty():
         print("[SERVER] All players disconnected. Shutting down server.")
         shutdown_server()
 # ────────────────────────────────────────────────────────────────────────────
+
 
 def update_lobby():
     """Notify all clients of current lobby membership and start game if full."""
@@ -134,6 +139,7 @@ def update_lobby():
     # when lobby is now full, start the game after a delay (let clients render lobby)
     if is_full:
         threading.Timer(1.5, start_round).start()  # 1.5 seconds
+
 
 def choose_round_courses():
     """Randomly pick COURSES_PER_ROUND courses and reset seat_map."""
@@ -154,6 +160,7 @@ def choose_round_courses():
     ]
     seat_map = {c["code"]: c["available_seats"] for c in round_courses}
 
+
 def start_round():
     """Increment round number, choose courses, broadcast round_start."""
     global round_no, game_courses
@@ -172,6 +179,7 @@ def start_round():
         }
     broadcast(payload)
 
+
 def finish_round():
     """Broadcast round_over (with round number), clear picks, then start next round."""
     global round_no, winner, leading_player
@@ -189,7 +197,7 @@ def finish_round():
             "winner":       winner,
             "final_scores": scores.copy()
         })
-        # Give clients a moment to render Game Over, then disconnect server
+        # give clients a moment to render Game Over, then disconnect server
         threading.Timer(1.0, shutdown_server).start()
         return
 
@@ -223,6 +231,7 @@ def finish_round():
     # brief delay to let clients process UI updates
     time.sleep(5)
     start_round()
+
 
 def handle_selection(username, course_code):
     """Process a client's course pick."""
@@ -283,6 +292,7 @@ def handle_selection(username, course_code):
     # finish the round and start next if all have picked
     if everyone_done:
         finish_round()
+
 
 def handle_connection(conn, addr):
     """Main loop for each client connection."""
@@ -368,17 +378,18 @@ def handle_connection(conn, addr):
         with clients_lock:
             clients[:] = [(c, u) for c, u in clients if c != conn]
         update_lobby()
-        maybe_shutdown_if_empty()   # ← if everyone is gone mid-game, shut down
+        maybe_shutdown_if_empty()   # if everyone is gone mid-game, shut down
         try:
             conn.close()
         except Exception:
             pass
 
+
 def main():
     global server_socket
     print(f"Server listening on port {PORT}…")
     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    # Helpful for quick restarts during dev
+    # helpful for quick restarts during development
     server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     server_socket.bind((HOST, PORT))
     server_socket.listen()
@@ -388,7 +399,7 @@ def main():
             try:
                 conn, addr = server_socket.accept()
             except OSError:
-                # Listener was closed during shutdown
+                # listener was closed during shutdown
                 break
             threading.Thread(
                 target=handle_connection,
@@ -396,8 +407,9 @@ def main():
                 daemon=True
             ).start()
     finally:
-        # Idempotent; safe even if already shut down
+        # idempotent; safe even if already shut down
         shutdown_server()
+
 
 if __name__ == "__main__":
     main()
