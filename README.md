@@ -19,15 +19,17 @@ Instructions:
 1. After cloning the repo, organize the files as follows:
 
     On one machine, the Server, should contain:
-        -socket_server.py and utils.py 
+        
+        socket_server.py and utils.py 
     
     Four machines, each a Client, should contain:
-        -main.py, utils.py, gui.py, client.py
+
+        main.py, utils.py, gui.py, client.py
 
 2. Run the server using ```$python3 socket_server.py```
 
 3. Run each client using ```$python3 main.py```
 
 When the game starts, click start and enter your username. You will be brought to a waiting screen.
-Once the game is over, the server disconnects, and can be stopped with ctrl+c. 
+Once the game is over, the server disconnects, and can be stopped with ```ctrl+c```. 
 The clients can simply be closed using quit or X button. 
