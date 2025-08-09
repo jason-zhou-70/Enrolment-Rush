@@ -239,6 +239,12 @@ class GUI:
             screen.title_text.config(text="Waiting for other players to finish...")
             screen.countdown_text1 = "Next round"
             screen.countdown_text2 = "next round"
+
+        # disable the back button once countdown starts so client does not end up in a broken state.
+        # if the client backs out just before the server starts the countdown, the server will still
+        # proceed with the countdown, and the game will continue with 3 players
+        screen.back_button.config(state='disabled')
+
         screen.countdown_time = 3
         screen.countdown_active = True
         
