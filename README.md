@@ -12,7 +12,7 @@ loopback network for the server's address.
 
 To change server IP address, change line 23 in client.py in the ClientConnection class.
 
-        ```server_host='165.227.45.38',```
+        server_host='165.227.45.38',
 
 Instructions: 
 
